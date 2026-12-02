@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import { Button, Card } from 'react-native-paper';
 
 import { Badge, Screen, styles } from '@/components/lifecache-ui';
+import { loadSampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
 
 export default function HomeScreen() {
@@ -34,7 +35,7 @@ export default function HomeScreen() {
         accessibilityRole="button"
         accessibilityLabel="Try an example day"
         onPress={() => {
-          dispatch({ type: 'start', mode: 'sample' });
+          dispatch({ type: 'start', mode: 'sample', ...loadSampleDay() });
           router.push('/timeline');
         }}>
         <Card.Title title="Try an example day" left={({ size }) => <Images size={size} />} />
