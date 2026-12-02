@@ -1,0 +1,27 @@
+import { cardRadius, colors, space, touchTarget } from '@/theme';
+import { type DayPickerProps, formatDay } from '@/reconstruction/dates';
+
+export function DayPicker({ value, onChange }: DayPickerProps) {
+  const month = String(value.getMonth() + 1).padStart(2, '0');
+  const day = String(value.getDate()).padStart(2, '0');
+
+  return (
+    <input
+      aria-label={formatDay(value)}
+      type="date"
+      value={value.getFullYear() + '-' + month + '-' + day}
+      style={{
+        minHeight: touchTarget,
+        borderRadius: cardRadius,
+        border: '1px solid ' + colors.border,
+        backgroundColor: colors.surface,
+        color: colors.text,
+        padding: '0 ' + space.lg + 'px',
+      }}
+      onChange={({ currentTarget }) => {
+        const [year, month, day] = currentTarget.value.split('-').map(Number);
+        if (year && month && day) onChange(new Date(year, month - 1, day));
+      }}
+    />
+  );
+}

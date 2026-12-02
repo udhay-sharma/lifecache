@@ -1,0 +1,34 @@
+import type { ImageSource } from 'expo-image';
+
+type Coordinates = {
+  latitude: number;
+  longitude: number;
+};
+
+type PhotoRecord = {
+  kind: 'photo';
+  id: string;
+  sourceRef: string;
+  title: string;
+  capturedAt: string;
+  sourceOffset?: string;
+  coordinates?: Coordinates;
+  placeId?: string;
+  placeName?: string;
+  image?: ImageSource;
+  deviceId?: string;
+};
+
+type CalendarRecord = {
+  kind: 'calendar';
+  id: string;
+  sourceRef: string;
+  title: string;
+  start: string;
+  end: string;
+  venue?: string;
+  placeId?: string;
+};
+
+export type SourceRecord = PhotoRecord | CalendarRecord;
+export type { CalendarRecord, PhotoRecord };
