@@ -229,9 +229,15 @@ export default function NewReconstructionScreen() {
         mode="contained"
         style={styles.button}
         contentStyle={styles.buttonContent}
-        onPress={() => setMessage(state.records.length === 0
-          ? 'Add a calendar entry or photo to build your timeline.'
-          : 'Timeline reconstruction is not available in this build.')}>
+        disabled={calendarStatus === 'loading' || isPicking}
+        onPress={() => {
+          if (state.records.length === 0) {
+            setMessage('Add a calendar entry or photo to build your timeline.');
+            return;
+          }
+          setMessage('');
+          router.navigate('/timeline');
+        }}>
         Build timeline
       </Button>
     </Screen>

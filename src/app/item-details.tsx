@@ -7,6 +7,7 @@ import { Badge, Screen, SourceCard, styles } from '@/components/lifecache-ui';
 import { PhotoPlaceDetails } from '@/components/photo-place-details';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { recordedClock } from '@/reconstruction/dates';
+import { alignPhotoTime } from '@/reconstruction/photo-time';
 import { resolveCalendarPlace } from '@/reconstruction/places';
 import { useSession } from '@/reconstruction/session';
 
@@ -38,6 +39,9 @@ export default function ItemDetailsScreen() {
         icon={scheduled ? CalendarDays : Camera}>
         {scheduled && record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
         {calendarPlace && <Text style={styles.secondary}>Confirmed place: {calendarPlace.name}</Text>}
+        {!scheduled && alignPhotoTime(record).status === 'assumed' && (
+          <Text style={styles.secondary}>Assumed time zone for timeline alignment</Text>
+        )}
         {!scheduled && record.placeName && <Text style={styles.secondary}>{record.placeName}</Text>}
         {!scheduled && record.image && (
           <Image source={record.image} style={styles.largeImage} accessibilityLabel={record.title} />

@@ -61,10 +61,12 @@ export function Banner({ children }: { children: string }) {
 export function TimelineRow({
   record,
   time,
+  association,
   onPress,
 }: {
   record: SourceRecord;
   time: string;
+  association?: string;
   onPress: () => void;
 }) {
   const scheduled = record.kind === 'calendar';
@@ -83,7 +85,7 @@ export function TimelineRow({
         <Text style={styles.secondary}>{time}</Text>
         <Text style={styles.cardTitle}>{record.title}</Text>
         <Text style={styles.secondary}>
-          {scheduled ? 'The calendar records this plan.' : 'The photo records this capture time.'}
+          {scheduled ? 'Calendar entry' : 'Photo'}{association ? ' · ' + association : ''}
         </Text>
         <Badge tone={tone}>{scheduled ? 'Scheduled' : 'Evidence'}</Badge>
       </View>
@@ -100,6 +102,7 @@ export const styles = StyleSheet.create({
   heading: { fontSize: fontSize.title, fontWeight: '500', color: colors.text },
   secondary: { fontSize: fontSize.secondary, color: colors.secondary, lineHeight: 21 },
   heroGroup: { gap: space.sm, marginVertical: space.lg },
+  timelineSection: { gap: space.sm },
   fill: { flex: 1, gap: space.xs },
   card: {
     minHeight: touchTarget,

@@ -36,7 +36,7 @@ export default function HomeScreen() {
         accessibilityLabel="Try an example day"
         onPress={() => {
           dispatch({ type: 'start', mode: 'sample', ...loadSampleDay() });
-          router.push('/timeline');
+          router.navigate('/timeline');
         }}>
         <Card.Title title="Try an example day" left={({ size }) => <Images size={size} />} />
         <Card.Content style={styles.fill}>

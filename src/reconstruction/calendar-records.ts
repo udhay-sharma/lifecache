@@ -56,7 +56,7 @@ export function calendarRecordsForDay(
   return [...records.values()].sort((a, b) => a.start.localeCompare(b.start));
 }
 
-function localClock(date: Date) {
+export function localClock(date: Date) {
   return String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
 }
 
