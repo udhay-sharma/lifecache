@@ -37,4 +37,4 @@ type CalendarRecord = {
 };
 
 export type SourceRecord = PhotoRecord | CalendarRecord;
-export type { CalendarRecord, PhotoRecord };
+export type { CalendarRecord, Coordinates, PhotoRecord };

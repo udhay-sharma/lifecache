@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
-import { CalendarDays, Camera } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { CalendarDays, Camera, ChevronRight } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
 import { DayPicker } from '@/components/day-picker';
@@ -10,6 +11,7 @@ import { LibraryPhotoPicker } from '@/components/library-photo-picker';
 import { PhotoSourceComparison } from '@/components/photo-source-comparison';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { readCalendar } from '@/reconstruction/calendar-source';
+import { resolvePhotoPlace } from '@/reconstruction/places';
 import { pickPhotos } from '@/reconstruction/photo-source';
 import type { CalendarRecord, PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
@@ -33,6 +35,7 @@ function calendarDescription(status: CalendarStatus, count: number) {
 
 export default function NewReconstructionScreen() {
   const { state, dispatch } = useSession();
+  const router = useRouter();
   const [message, setMessage] = useState('');
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>('idle');
   const request = useRef(0);
@@ -49,6 +52,10 @@ export default function NewReconstructionScreen() {
     request.current += 1;
     photoRequest.current += 1;
   }, []);
+
+  function openSource(recordId: string) {
+    router.push({ pathname: '/item-details', params: { recordId } });
+  }
 
   function selectDay(day: Date) {
     if (day.toDateString() === state.day.toDateString()) return;
@@ -139,11 +146,19 @@ export default function NewReconstructionScreen() {
         {calendarRecords.length > 0 && (
           <View style={styles.card}>
             {calendarRecords.map((record) => (
-              <View key={record.id} style={calendarStyles.entry}>
-                <Text style={styles.cardTitle}>{record.title}</Text>
-                <Text style={styles.secondary}>{calendarTimeLabel(record)}</Text>
-                {record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
-              </View>
+              <Pressable
+                key={record.id}
+                accessibilityRole="button"
+                accessibilityLabel={'Open ' + record.title}
+                onPress={() => openSource(record.id)}
+                style={[calendarStyles.entry, styles.cardTop]}>
+                <View style={styles.fill}>
+                  <Text style={styles.cardTitle}>{record.title}</Text>
+                  <Text style={styles.secondary}>{calendarTimeLabel(record)}</Text>
+                  {record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
+                </View>
+                <ChevronRight size={20} color={colors.secondary} />
+              </Pressable>
             ))}
           </View>
         )}
@@ -160,27 +175,36 @@ export default function NewReconstructionScreen() {
         {photoError && <Banner>Could not open your photos. Tap Photos to try again.</Banner>}
         {photoRecords.length > 0 && (
           <View style={styles.card}>
-            {photoRecords.map((record) => (
-              <View key={record.id} style={[calendarStyles.entry, styles.cardTop]}>
-                {record.image && (
-                  <Image source={record.image} style={styles.thumbnail} accessibilityLabel={record.title} />
-                )}
-                <View style={styles.fill}>
-                  <Text style={styles.cardTitle}>{record.title}</Text>
-                  <Text style={styles.secondary}>
-                    {record.capturedAt ? 'Captured ' + record.capturedAt.replace('T', ' · ') : 'Capture time unavailable'}
-                  </Text>
-                  <Text style={styles.secondary}>
-                    {record.sourceOffset ? 'Time zone offset ' + record.sourceOffset : 'Time zone offset unavailable'}
-                  </Text>
-                  <Text style={styles.secondary}>
-                    {record.coordinates
-                      ? 'GPS ' + record.coordinates.latitude.toFixed(5) + ', ' + record.coordinates.longitude.toFixed(5)
-                      : 'GPS unavailable'}
-                  </Text>
-                </View>
-              </View>
-            ))}
+            {photoRecords.map((record) => {
+              const place = resolvePhotoPlace(record, state.places);
+              return (
+                <Pressable
+                  key={record.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={'Open ' + record.title}
+                  onPress={() => openSource(record.id)}
+                  style={[calendarStyles.entry, styles.cardTop]}>
+                  {record.image && (
+                    <Image source={record.image} style={styles.thumbnail} accessibilityLabel={record.title} />
+                  )}
+                  <View style={styles.fill}>
+                    <Text style={styles.cardTitle}>{record.title}</Text>
+                    <Text style={styles.secondary}>
+                      {record.capturedAt ? 'Captured ' + record.capturedAt.replace('T', ' · ') : 'Capture time unavailable'}
+                    </Text>
+                    <Text style={styles.secondary}>
+                      {record.sourceOffset ? 'Time zone offset ' + record.sourceOffset : 'Time zone offset unavailable'}
+                    </Text>
+                    <Text style={styles.secondary}>
+                      {place?.name ?? (record.coordinates
+                        ? 'GPS ' + record.coordinates.latitude.toFixed(5) + ', ' + record.coordinates.longitude.toFixed(5)
+                        : 'GPS unavailable')}
+                    </Text>
+                  </View>
+                  <ChevronRight size={20} color={colors.secondary} />
+                </Pressable>
+              );
+            })}
           </View>
         )}
       </View>
