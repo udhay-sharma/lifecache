@@ -1,0 +1,180 @@
+import { Image } from 'expo-image';
+import { Check } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { FlatList, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Button } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Banner, styles } from '@/components/lifecache-ui';
+import { formatDay } from '@/reconstruction/dates';
+import { listLibraryPhotos, readLibraryPhoto, type LibraryPhoto } from '@/reconstruction/photo-source';
+import type { PhotoRecord } from '@/reconstruction/records';
+import { colors, space, status } from '@/theme';
+
+type PhotoSelection = ReadonlyMap<string, LibraryPhoto | PhotoRecord>;
+type Scope = 'day' | 'recent';
+
+export function LibraryPhotoPicker({
+  day,
+  selected,
+  onCancel,
+  onConfirm,
+}: {
+  day: Date;
+  selected: readonly PhotoRecord[];
+  onCancel: () => void;
+  onConfirm: (photos: PhotoRecord[]) => void;
+}) {
+  const [scope, setScope] = useState<Scope>('day');
+  const [assets, setAssets] = useState<LibraryPhoto[]>([]);
+  const [next, setNext] = useState<string>();
+  const [draft, setDraft] = useState<PhotoSelection>(() => new Map(selected.map((photo) => [photo.sourceRef, photo])));
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState('');
+  const [offerSettings, setOfferSettings] = useState(false);
+  const active = useRef(false);
+  const closed = useRef(false);
+
+  function cancel() {
+    closed.current = true;
+    onCancel();
+  }
+
+  async function browse(mode: Scope, after?: string) {
+    if (active.current) return;
+    active.current = true;
+    setScope(mode);
+    setLoading(true);
+    setError('');
+    setOfferSettings(false);
+    if (!after) {
+      setAssets([]);
+      setNext(undefined);
+    }
+
+    try {
+      const result = await listLibraryPhotos(mode === 'day' ? day : undefined, after, false);
+      if (closed.current) return;
+      if (result.status !== 'ready') {
+        setError('Allow photo access to browse your library.');
+        setOfferSettings(result.status === 'denied' && !result.canAskAgain);
+        return;
+      }
+      setAssets((current) => after
+        ? [...new Map([...current, ...result.assets].map((asset) => [asset.id, asset])).values()]
+        : result.assets);
+      setNext(result.next);
+    } catch {
+      if (!closed.current) setError('Could not open your photos. Tap Retry to try again.');
+    } finally {
+      active.current = false;
+      if (!closed.current) setLoading(false);
+    }
+  }
+
+  function toggle(asset: LibraryPhoto) {
+    setDraft((current) => {
+      const changed = new Map(current);
+      if (changed.has(asset.id)) changed.delete(asset.id);
+      else changed.set(asset.id, asset);
+      return changed;
+    });
+  }
+
+  async function confirm() {
+    if (active.current) return;
+    active.current = true;
+    setImporting(true);
+    setError('');
+    try {
+      const photos = await Promise.all([...draft.values()].map((item) =>
+        'kind' in item ? item : readLibraryPhoto(item),
+      ));
+      if (!closed.current) {
+        closed.current = true;
+        onConfirm(photos);
+      }
+    } catch {
+      if (!closed.current) setError('Could not read a selected photo. Check photo access and try again.');
+    } finally {
+      active.current = false;
+      if (!closed.current) setImporting(false);
+    }
+  }
+
+  return (
+    <Modal visible onShow={() => void browse('day')} onRequestClose={cancel}>
+      <SafeAreaView style={[styles.screen, pickerStyles.content]}>
+        <View style={pickerStyles.header}>
+          <View style={styles.fill}>
+            <Text accessibilityRole="header" style={styles.heading}>Choose photos</Text>
+            <Text style={styles.secondary}>{scope === 'day' ? formatDay(day) : 'Recent photos'}</Text>
+          </View>
+          <Button onPress={cancel}>Cancel</Button>
+        </View>
+        <Button disabled={loading || importing} onPress={() => void browse(scope === 'day' ? 'recent' : 'day')}>
+          {scope === 'day' ? 'Browse recent photos' : 'Back to selected day'}
+        </Button>
+        {error ? (
+          <View style={pickerStyles.actions}>
+            <Banner>{error}</Banner>
+            {offerSettings && <Button onPress={() => void Linking.openSettings().catch(() => {
+              setError('Open LifeCache permissions in Android Settings.');
+            })}>Open Settings</Button>}
+            <Button disabled={loading || importing} onPress={() => void browse(scope)}>Retry</Button>
+          </View>
+        ) : null}
+        <FlatList
+          data={assets}
+          keyExtractor={(asset) => asset.id}
+          extraData={{ draft, importing }}
+          contentContainerStyle={pickerStyles.list}
+          renderItem={({ item }) => {
+            const checked = draft.has(item.id);
+            return (
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel={item.filename}
+                accessibilityState={{ checked, disabled: importing }}
+                disabled={importing}
+                onPress={() => toggle(item)}
+                style={[styles.card, styles.cardTop, checked && pickerStyles.selected]}>
+                <Image source={{ uri: item.uri }} style={styles.thumbnail} />
+                <Text style={[styles.cardTitle, styles.fill]} numberOfLines={2}>{item.filename}</Text>
+                {checked && <Check color={status.evidence.foreground} size={22} />}
+              </Pressable>
+            );
+          }}
+          ListEmptyComponent={loading || error ? undefined : (
+            <Text style={styles.secondary}>{scope === 'day' ? 'No photos found for this day.' : 'No recent photos found.'}</Text>
+          )}
+          ListFooterComponent={loading
+            ? <ActivityIndicator accessibilityLabel="Loading photos" />
+            : next ? <Button disabled={importing} onPress={() => void browse(scope, next)}>Load more photos</Button> : undefined}
+        />
+        <View style={pickerStyles.header}>
+          <Text accessibilityLiveRegion="polite" style={styles.secondary}>{draft.size} selected</Text>
+          {draft.size > 0 && (
+            <Button disabled={importing} onPress={() => setDraft(new Map())}>Clear</Button>
+          )}
+          <Button
+            mode="contained"
+            loading={importing}
+            disabled={loading || importing}
+            onPress={() => void confirm()}>
+            Use selection
+          </Button>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const pickerStyles = StyleSheet.create({
+  content: { paddingHorizontal: space.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  list: { gap: space.sm, paddingVertical: space.sm },
+  actions: { gap: space.xs },
+  selected: { borderColor: status.evidence.node, backgroundColor: colors.surface },
+});

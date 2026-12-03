@@ -1,4 +1,4 @@
-import { photoRecordFromPicker } from '../photo-records';
+import { photoRecordFromAsset } from '../photo-records';
 
 const asset = {
   uri: 'file:///photo.jpg',
@@ -10,7 +10,7 @@ const asset = {
 };
 
 test('preserves original capture metadata and signed GPS separately from the photo clock', () => {
-  const photo = photoRecordFromPicker({
+  const photo = photoRecordFromAsset({
     ...asset,
     exif: {
       DateTimeOriginal: '2026:12:03 09:30:42',
@@ -34,7 +34,7 @@ test('preserves original capture metadata and signed GPS separately from the pho
 });
 
 test('keeps a photo without EXIF or a stable asset ID available to review', () => {
-  const photo = photoRecordFromPicker({ ...asset, assetId: null, exif: null });
+  const photo = photoRecordFromAsset({ ...asset, assetId: null, exif: null });
 
   expect(photo.id).toBe('photo:uri:' + asset.uri);
   expect(photo.image).toEqual({ uri: asset.uri });
@@ -44,7 +44,7 @@ test('keeps a photo without EXIF or a stable asset ID available to review', () =
 });
 
 test('retains capture time without inferring an offset or filling in incomplete GPS', () => {
-  const photo = photoRecordFromPicker({
+  const photo = photoRecordFromAsset({
     ...asset,
     exif: { DateTimeOriginal: '2026:12:03 12:15:00', OffsetTime: '+05:30', GPSLatitude: 0 },
   });
@@ -55,7 +55,7 @@ test('retains capture time without inferring an offset or filling in incomplete 
 });
 
 test('preserves zero-pair picker output without assigning a location or an invalid clock', () => {
-  const photo = photoRecordFromPicker({
+  const photo = photoRecordFromAsset({
     ...asset,
     exif: { DateTimeOriginal: '2026:02:30 09:30:42', GPSLatitude: 0, GPSLongitude: 0 },
   });
@@ -67,6 +67,6 @@ test('preserves zero-pair picker output without assigning a location or an inval
 });
 
 test.each([[0, 77.5], [-12.5, 0]])('accepts a single zero coordinate (%s, %s)', (latitude, longitude) => {
-  const photo = photoRecordFromPicker({ ...asset, exif: { GPSLatitude: latitude, GPSLongitude: longitude } });
+  const photo = photoRecordFromAsset({ ...asset, exif: { GPSLatitude: latitude, GPSLongitude: longitude } });
   expect(photo.coordinates).toEqual({ latitude, longitude });
 });

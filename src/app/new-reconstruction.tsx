@@ -1,11 +1,13 @@
 import { Image } from 'expo-image';
 import { CalendarDays, Camera } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
 import { DayPicker } from '@/components/day-picker';
 import { Banner, Screen, SourceCard, styles } from '@/components/lifecache-ui';
+import { LibraryPhotoPicker } from '@/components/library-photo-picker';
+import { PhotoSourceComparison } from '@/components/photo-source-comparison';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { readCalendar } from '@/reconstruction/calendar-source';
 import { pickPhotos } from '@/reconstruction/photo-source';
@@ -38,6 +40,7 @@ export default function NewReconstructionScreen() {
   const photoRequest = useRef(0);
   const picking = useRef(false);
   const [isPicking, setIsPicking] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [photoError, setPhotoError] = useState(false);
   const calendarRecords = state.records.filter((record): record is CalendarRecord => record.kind === 'calendar');
   const photoRecords = state.records.filter((record): record is PhotoRecord => record.kind === 'photo');
@@ -84,6 +87,11 @@ export default function NewReconstructionScreen() {
   }
 
   async function importPhotos() {
+    if (Platform.OS === 'android') {
+      setMessage('');
+      setShowLibrary(true);
+      return;
+    }
     if (picking.current) return;
 
     const requestId = ++photoRequest.current;
@@ -176,6 +184,20 @@ export default function NewReconstructionScreen() {
           </View>
         )}
       </View>
+      {showLibrary && (
+        <LibraryPhotoPicker
+          day={state.day}
+          selected={photoRecords}
+          onCancel={() => setShowLibrary(false)}
+          onConfirm={(records) => {
+            dispatch({ type: 'replaceSource', kind: 'photo', records });
+            setShowLibrary(false);
+          }}
+        />
+      )}
+      {__DEV__ && Platform.OS === 'android' && (
+        <PhotoSourceComparison key={state.day.getTime()} day={state.day} />
+      )}
       {message ? <Banner>{message}</Banner> : null}
       <Button
         mode="contained"
