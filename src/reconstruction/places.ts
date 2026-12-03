@@ -1,3 +1,4 @@
+import { alignPhotoTime } from './photo-time';
 import type { Coordinates, PhotoRecord, SourceRecord } from './records';
 
 const placeRadiusMeters = 75;
@@ -70,13 +71,8 @@ export function confirmPlace(
 }
 
 export function calendarVenueSuggestions(photo: PhotoRecord, records: readonly SourceRecord[]) {
-  const capturedAt = photo.capturedAt;
-  if (!capturedAt) return [];
-
-  // For suggestions only, an offset-free clock uses the phone's local time.
-  const hasOffset = /(?:Z|[+-]\d{2}:\d{2})$/i.test(capturedAt);
-  const time = Date.parse(hasOffset ? capturedAt : capturedAt + (photo.sourceOffset ?? ''));
-  if (!Number.isFinite(time)) return [];
+  const { milliseconds: time } = alignPhotoTime(photo);
+  if (time === undefined) return [];
 
   const venues = new Map<string, string>();
   for (const record of records) {

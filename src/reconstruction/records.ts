@@ -15,6 +15,8 @@ type PhotoRecord = {
   width?: number;
   height?: number;
   fileSize?: number;
+  stableSourceId?: boolean;
+  contentHash?: string;
   sourceOffset?: string;
   rawCoordinates?: Coordinates;
   coordinates?: Coordinates;

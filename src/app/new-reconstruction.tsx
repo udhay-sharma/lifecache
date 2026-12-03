@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator, Button } from 'react-native-paper';
 
 import { DayPicker } from '@/components/day-picker';
+import { GroupingPreview } from '@/components/grouping-preview';
 import { Banner, Screen, SourceCard, styles } from '@/components/lifecache-ui';
 import { LibraryPhotoPicker } from '@/components/library-photo-picker';
 import { PhotoSourceComparison } from '@/components/photo-source-comparison';
@@ -222,6 +223,7 @@ export default function NewReconstructionScreen() {
       {__DEV__ && Platform.OS === 'android' && (
         <PhotoSourceComparison key={state.day.getTime()} day={state.day} />
       )}
+      {__DEV__ && <GroupingPreview records={state.records} places={state.places} />}
       {message ? <Banner>{message}</Banner> : null}
       <Button
         mode="contained"

@@ -43,6 +43,7 @@ export function photoRecordFromAsset(asset: PhotoAsset, source: 'photo-picker' |
       ? 'photo:library:' + sourceRef
       : asset.assetId ? 'photo:asset:' + asset.assetId : 'photo:uri:' + asset.uri,
     sourceRef,
+    stableSourceId: Boolean(asset.assetId),
     title: asset.fileName?.trim() || 'Photo',
     capturedAt,
     captureTimeRaw,
