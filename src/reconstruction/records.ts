@@ -26,6 +26,7 @@ type CalendarRecord = {
   title: string;
   start: string;
   end: string;
+  allDay?: boolean;
   venue?: string;
   placeId?: string;
 };
