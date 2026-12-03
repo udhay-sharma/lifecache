@@ -20,15 +20,15 @@ function photo(
   title: string,
   clock: string,
   extras: Partial<PhotoRecord> = {},
-): PhotoRecord {
+): PhotoRecord & { capturedAt: string } {
   return {
     kind: 'photo',
     id,
     sourceRef: 'sample:photo:' + id,
     title,
-    capturedAt: sampleTime(clock),
     sourceOffset: offset,
     ...extras,
+    capturedAt: extras.capturedAt ?? sampleTime(clock),
   };
 }
 

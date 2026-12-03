@@ -10,8 +10,13 @@ type PhotoRecord = {
   id: string;
   sourceRef: string;
   title: string;
-  capturedAt: string;
+  capturedAt?: string;
+  captureTimeRaw?: string;
+  width?: number;
+  height?: number;
+  fileSize?: number;
   sourceOffset?: string;
+  rawCoordinates?: Coordinates;
   coordinates?: Coordinates;
   placeId?: string;
   placeName?: string;

@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { CalendarDays, Camera } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
@@ -7,7 +8,8 @@ import { DayPicker } from '@/components/day-picker';
 import { Banner, Screen, SourceCard, styles } from '@/components/lifecache-ui';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { readCalendar } from '@/reconstruction/calendar-source';
-import type { CalendarRecord } from '@/reconstruction/records';
+import { pickPhotos } from '@/reconstruction/photo-source';
+import type { CalendarRecord, PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
 import { colors, space } from '@/theme';
 
@@ -33,10 +35,17 @@ export default function NewReconstructionScreen() {
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>('idle');
   const request = useRef(0);
   const reading = useRef(false);
+  const photoRequest = useRef(0);
+  const picking = useRef(false);
+  const [isPicking, setIsPicking] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
   const calendarRecords = state.records.filter((record): record is CalendarRecord => record.kind === 'calendar');
-  const photoCount = state.records.length - calendarRecords.length;
+  const photoRecords = state.records.filter((record): record is PhotoRecord => record.kind === 'photo');
 
-  useEffect(() => () => { request.current += 1; }, []);
+  useEffect(() => () => {
+    request.current += 1;
+    photoRequest.current += 1;
+  }, []);
 
   function selectDay(day: Date) {
     if (day.toDateString() === state.day.toDateString()) return;
@@ -74,6 +83,30 @@ export default function NewReconstructionScreen() {
     }
   }
 
+  async function importPhotos() {
+    if (picking.current) return;
+
+    const requestId = ++photoRequest.current;
+    picking.current = true;
+    setIsPicking(true);
+    setPhotoError(false);
+    setMessage('');
+
+    try {
+      const records = await pickPhotos();
+      if (records && requestId === photoRequest.current) {
+        dispatch({ type: 'replaceSource', kind: 'photo', records });
+      }
+    } catch {
+      if (requestId === photoRequest.current) setPhotoError(true);
+    } finally {
+      if (requestId === photoRequest.current) {
+        picking.current = false;
+        setIsPicking(false);
+      }
+    }
+  }
+
   return (
     <Screen>
       <Text style={styles.secondary}>Day</Text>
@@ -107,12 +140,42 @@ export default function NewReconstructionScreen() {
           </View>
         )}
       </View>
-      <SourceCard
-        title="Photos"
-        description={photoCount > 0 ? photoCount + ' selected' : 'No photos selected'}
-        icon={Camera}
-        onPress={() => setMessage('Photo import is not available in this build.')}
-      />
+      <View accessibilityLiveRegion="polite" style={calendarStyles.group}>
+        <SourceCard
+          title="Photos"
+          description={isPicking ? 'Choosing photos…' : photoRecords.length > 0
+            ? photoRecords.length + ' selected · Tap to change'
+            : 'No photos selected · Tap to choose'}
+          icon={Camera}
+          onPress={isPicking ? undefined : importPhotos}
+        />
+        {photoError && <Banner>Could not open your photos. Tap Photos to try again.</Banner>}
+        {photoRecords.length > 0 && (
+          <View style={styles.card}>
+            {photoRecords.map((record) => (
+              <View key={record.id} style={[calendarStyles.entry, styles.cardTop]}>
+                {record.image && (
+                  <Image source={record.image} style={styles.thumbnail} accessibilityLabel={record.title} />
+                )}
+                <View style={styles.fill}>
+                  <Text style={styles.cardTitle}>{record.title}</Text>
+                  <Text style={styles.secondary}>
+                    {record.capturedAt ? 'Captured ' + record.capturedAt.replace('T', ' · ') : 'Capture time unavailable'}
+                  </Text>
+                  <Text style={styles.secondary}>
+                    {record.sourceOffset ? 'Time zone offset ' + record.sourceOffset : 'Time zone offset unavailable'}
+                  </Text>
+                  <Text style={styles.secondary}>
+                    {record.coordinates
+                      ? 'GPS ' + record.coordinates.latitude.toFixed(5) + ', ' + record.coordinates.longitude.toFixed(5)
+                      : 'GPS unavailable'}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
       {message ? <Banner>{message}</Banner> : null}
       <Button
         mode="contained"

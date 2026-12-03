@@ -9,12 +9,17 @@ import { useSession } from '@/reconstruction/session';
 
 const sourceTime = (record: SourceRecord) => record.kind === 'calendar' ? record.start : record.capturedAt;
 
+function sortableTime(record: SourceRecord) {
+  const time = Date.parse(sourceTime(record) ?? '');
+  return Number.isNaN(time) ? Infinity : time;
+}
+
 export default function TimelineScreen() {
   const router = useRouter();
   const { state } = useSession();
   const isSample = state.mode === 'sample';
   const records = [...new Map(state.records.map((record) => [record.id, record])).values()];
-  records.sort((a, b) => Date.parse(sourceTime(a)) - Date.parse(sourceTime(b)));
+  records.sort((a, b) => sortableTime(a) - sortableTime(b));
 
   return (
     <Screen>
