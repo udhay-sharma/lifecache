@@ -1,8 +1,9 @@
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Camera } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Text } from 'react-native';
+import { Button } from 'react-native-paper';
 
 import { ConflictDetails } from '@/components/conflict-details';
 import { Badge, Screen, SourceCard, styles } from '@/components/lifecache-ui';
@@ -10,7 +11,6 @@ import { PhotoPlaceDetails } from '@/components/photo-place-details';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord, type ClaimConfidence } from '@/reconstruction/confidence';
 import { recordedClock } from '@/reconstruction/dates';
-import { reconstructTimeline } from '@/reconstruction/conflicts';
 import { alignPhotoTime } from '@/reconstruction/photo-time';
 import { resolveCalendarPlace } from '@/reconstruction/places';
 import type { CalendarRecord } from '@/reconstruction/records';
@@ -29,11 +29,13 @@ function SourceConfidence({ claim, explanation }: { claim: string; explanation: 
 
 export default function ItemDetailsScreen() {
   const { recordId, fromTimeline } = useLocalSearchParams<{ recordId: string; fromTimeline?: string }>();
-  const { state } = useSession();
+  const { state, dispatch, getTimeline } = useSession();
+  const router = useRouter();
+  const excluded = state.excludedIds.includes(recordId);
   const record = state.records.find(({ id }) => id === recordId);
   const timeline = useMemo(() => fromTimeline === 'true'
-    ? reconstructTimeline(state.records, state.places, state.mode === 'sample') : undefined,
-  [fromTimeline, state.records, state.places, state.mode]);
+    ? getTimeline(state.excludedIds) : undefined,
+  [fromTimeline, getTimeline, state.excludedIds]);
   const flags = timeline?.flags.get(recordId);
   const association = timeline && record?.kind === 'photo' ? explainGrouping(timeline).get(recordId) : undefined;
 
@@ -57,6 +59,13 @@ export default function ItemDetailsScreen() {
       {state.mode === 'sample' && <Badge>Sample data</Badge>}
       <Text accessibilityRole="header" style={styles.hero}>{record.title}</Text>
       <Badge tone={scheduled ? 'neutral' : 'evidence'}>{scheduled ? 'Scheduled' : 'Evidence'}</Badge>
+      {excluded && <Badge>Excluded</Badge>}
+      {fromTimeline === 'true' && (
+        <Button mode="outlined" onPress={() => {
+          dispatch({ type: 'setExcluded', id: record.id, excluded: !excluded });
+          router.back();
+        }}>{excluded ? 'Restore' : 'Exclude from reconstruction'}</Button>
+      )}
       {flags && <ConflictDetails flags={flags} sample={state.mode === 'sample'} />}
       <SourceCard
         title={scheduled ? 'Calendar entry' : 'Original photo'}

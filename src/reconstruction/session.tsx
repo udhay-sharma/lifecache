@@ -1,10 +1,13 @@
-import { createContext, useContext, useReducer, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useReducer, type ReactNode } from 'react';
 
+import { createTimelineCache, type SourceChange } from './exclusions';
 import { confirmPlace, type ConfirmedPlace } from './places';
 import type { SourceRecord } from './records';
 
 type Session = {
   day: Date;
+  excludedIds: readonly string[];
+  change?: SourceChange;
   records: readonly SourceRecord[];
   places: readonly ConfirmedPlace[];
   mode: 'personal' | 'sample';
@@ -13,6 +16,7 @@ type Session = {
 
 type Action =
   | { type: 'start'; mode: Session['mode']; day?: Date; records?: Session['records'] }
+  | { type: 'setExcluded'; id: string; excluded: boolean }
   | { type: 'selectDay'; day: Date }
   | { type: 'replaceSource'; kind: SourceRecord['kind']; records: Session['records'] }
   | { type: 'setStatus'; status: Session['status'] }
@@ -23,7 +27,7 @@ function localDay(date = new Date()) {
 }
 
 function initialSession(): Session {
-  return { day: localDay(), records: [], places: [], mode: 'personal', status: 'idle' };
+  return { day: localDay(), excludedIds: [], records: [], places: [], mode: 'personal', status: 'idle' };
 }
 
 function updateSession(state: Session, action: Action): Session {
@@ -31,17 +35,28 @@ function updateSession(state: Session, action: Action): Session {
     case 'start':
       return {
         day: localDay(action.day),
+        excludedIds: [], change: undefined,
         mode: action.mode,
-        records: action.records ?? [],
+        records: [...(action.records ?? [])],
         places: state.places,
         status: 'idle',
       };
+    case 'setExcluded': {
+      if (!state.records.some((record) => record.id === action.id)
+        || state.excludedIds.includes(action.id) === action.excluded) return state;
+      return {
+        ...state,
+        excludedIds: action.excluded ? [...state.excludedIds, action.id] : state.excludedIds.filter((id) => id !== action.id),
+        change: { id: action.id, excluded: action.excluded, previousIds: state.excludedIds },
+      };
+    }
     case 'selectDay': {
       const day = localDay(action.day);
       if (day.getTime() === state.day.getTime()) return state;
       return {
         ...state,
         day,
+        excludedIds: [], change: undefined,
         records: state.records.filter((record) => record.kind !== 'calendar'),
         status: 'idle',
       };
@@ -49,6 +64,8 @@ function updateSession(state: Session, action: Action): Session {
     case 'replaceSource':
       return {
         ...state,
+        change: undefined,
+        excludedIds: state.excludedIds.filter((id) => state.records.some((record) => record.id === id && record.kind !== action.kind)),
         records: [...state.records.filter((record) => record.kind !== action.kind), ...action.records],
         status: 'idle',
       };
@@ -56,7 +73,7 @@ function updateSession(state: Session, action: Action): Session {
       const photo = state.records.find((record) => record.id === action.photoId);
       if (state.mode !== 'personal' || photo?.kind !== 'photo' || !photo.coordinates) return state;
       const places = confirmPlace(state.places, photo.coordinates, action.venue);
-      return places === state.places ? state : { ...state, places };
+      return places === state.places ? state : { ...state, places, change: undefined };
     }
     case 'setStatus':
       return { ...state, status: action.status };
@@ -66,13 +83,17 @@ function updateSession(state: Session, action: Action): Session {
 const SessionContext = createContext<{
   state: Session;
   dispatch: React.Dispatch<Action>;
+  getTimeline: ReturnType<typeof createTimelineCache>;
 } | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(updateSession, undefined, initialSession);
 
+  const getTimeline = useMemo(() => createTimelineCache(state.records, state.places, state.mode === 'sample'),
+    [state.records, state.places, state.mode]);
+
   return (
-    <SessionContext.Provider value={{ state, dispatch }}>
+    <SessionContext.Provider value={{ state, dispatch, getTimeline }}>
       {children}
     </SessionContext.Provider>
   );

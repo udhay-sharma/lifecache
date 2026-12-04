@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
+import { ReconstructionChange } from '@/components/reconstruction-change';
 import { Badge, Banner, Screen, TimelineRow, styles } from '@/components/lifecache-ui';
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
-import { reconstructTimeline } from '@/reconstruction/conflicts';
+import { describeChanges, type SourceChange, type Timeline } from '@/reconstruction/exclusions';
 import type { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
 import { sampleDay } from '@/reconstruction/sample';
@@ -15,13 +16,14 @@ import { useSession } from '@/reconstruction/session';
 
 type BuildState =
   | { status: 'building' | 'error' }
-  | { status: 'ready'; result: ReturnType<typeof reconstructTimeline> };
+  | { status: 'ready'; result: Timeline; baseline: Timeline; excluded: ReadonlySet<string>;
+      change?: SourceChange; changes: string[] };
 
 export default function TimelineScreen() {
   const router = useRouter();
   const { example } = useLocalSearchParams<{ example?: string }>();
-  const { state } = useSession();
-  const { records, places } = state;
+  const { state, dispatch, getTimeline } = useSession();
+  const { records, excludedIds, change } = state;
   const isSample = state.mode === 'sample';
   const [build, setBuild] = useState<BuildState>({ status: 'building' });
   const [attempt, setAttempt] = useState(0);
@@ -30,13 +32,15 @@ export default function TimelineScreen() {
     // Give the native screen a frame to display its loading state and respond to Back.
     const frame = requestAnimationFrame(() => {
       try {
-        setBuild({ status: 'ready', result: reconstructTimeline(records, places, isSample) });
+        const result = getTimeline(excludedIds);
+        setBuild({ status: 'ready', result, baseline: getTimeline([]), excluded: new Set(excludedIds), change,
+          changes: change ? describeChanges(getTimeline(change.previousIds), result, records) : [] });
       } catch {
         setBuild({ status: 'error' });
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [records, places, isSample, attempt]);
+  }, [records, excludedIds, change, getTimeline, attempt]);
 
   const result = build.status === 'ready' ? build.result : undefined;
   const confidenceByRecord = result ? explainGrouping(result) : undefined;
@@ -53,25 +57,46 @@ export default function TimelineScreen() {
       : !isSample && alignedTime !== undefined
         ? localClock(new Date(alignedTime))
         : recordedClock(record.capturedAt);
+    const excluded = build.status === 'ready' && build.excluded.has(record.id);
     return (
-      <TimelineRow
-        key={record.id}
-        record={record}
-        time={time}
-        association={association}
-        flags={result?.flags.get(record.id)}
-        reason={(confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
-        onPress={() => openSource(record.id)}
-      />
+      <View key={record.id} style={styles.timelineSection}>
+        <TimelineRow
+          excluded={excluded}
+          record={record}
+          time={time}
+          association={association}
+          flags={result?.flags.get(record.id)}
+          reason={excluded ? 'Available to inspect and restore.' : (confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
+          onPress={() => openSource(record.id)}
+        />
+        {build.status === 'ready' && build.change?.id === record.id && (
+          <ReconstructionChange record={record} excluded={excluded} changes={build.changes}
+            onRestore={() => dispatch({ type: 'setExcluded', id: record.id, excluded: false })} />
+        )}
+      </View>
     );
   }
 
   const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
+  const archived = new Map<string, SourceRecord>();
+  const archivedByEvent = new Map<string, Timeline['events'][number]['photos']>();
+  if (build.status === 'ready' && build.excluded.size) {
+    for (const record of records) {
+      if (build.excluded.has(record.id)) archived.set(record.id, record);
+    }
+    const activeEvents = new Set(build.result.events.map(({ event }) => event.id));
+    for (const { event, photos } of build.baseline.events) {
+      if (!activeEvents.has(event.id)) continue;
+      const hidden = photos.filter(({ photo }) => archived.has(photo.record.id));
+      for (const { photo } of hidden) archived.delete(photo.record.id);
+      if (hidden.length) archivedByEvent.set(event.id, hidden);
+    }
+  }
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 
   return (
-    <Screen>
+    <Screen preservePosition>
       {isSample && <Badge>Sample data</Badge>}
       <Text accessibilityRole="header" style={styles.hero}>
         {build.status === 'building' && !empty ? 'Building your timeline' : title}
@@ -96,17 +121,26 @@ export default function TimelineScreen() {
         </>
       ) : result && (
         <>
-          {noCalendar && <Text style={styles.secondary}>No calendar entries to group these records.</Text>}
+          {noCalendar && result.unassigned.length > 0 && <Text style={styles.secondary}>No calendar entries to group these records.</Text>}
           {result.events.map(({ event, photos }) => (
             <View key={event.id} style={styles.timelineSection}>
               {renderRow(event)}
-              {photos.map(({ photo, match }) => renderRow(
+              {[...photos, ...(archivedByEvent.get(event.id) ?? [])]
+                .sort((a, b) => (a.photo.time.milliseconds ?? Infinity) - (b.photo.time.milliseconds ?? Infinity))
+                .map(({ photo, match }) => renderRow(
                 photo.record,
-                photoNote(photo, match === 'place' ? 'Place match' : 'Tentative match'),
+                build.status === 'ready' && build.excluded.has(photo.record.id) ? undefined
+                  : photoNote(photo, match === 'place' ? 'Place match' : 'Tentative match'),
                 photo.time.milliseconds,
               ))}
             </View>
           ))}
+          {archived.size > 0 && (
+            <View style={styles.timelineSection}>
+              <Text accessibilityRole="header" style={styles.heading}>Excluded sources</Text>
+              {[...archived.values()].map((record) => renderRow(record))}
+            </View>
+          )}
           {result.allDay.length > 0 && (
             <View style={styles.timelineSection}>
               <Text accessibilityRole="header" style={styles.heading}>All-day plans</Text>

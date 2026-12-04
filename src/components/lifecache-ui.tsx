@@ -8,10 +8,10 @@ import type { Conflict } from '@/reconstruction/conflicts';
 import type { SourceRecord } from '@/reconstruction/records';
 import { cardRadius, colors, fontSize, space, status, touchTarget } from '@/theme';
 
-export function Screen({ children, home = false }: { children: ReactNode; home?: boolean }) {
+export function Screen({ children, home = false, preservePosition = false }: { children: ReactNode; home?: boolean; preservePosition?: boolean }) {
   return (
     <SafeAreaView style={styles.screen} edges={home ? ['top', 'bottom'] : ['bottom']}>
-      <ScrollView contentContainerStyle={styles.page}>{children}</ScrollView>
+      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={styles.page}>{children}</ScrollView>
     </SafeAreaView>
   );
 }
@@ -63,6 +63,7 @@ export function TimelineRow({
   record,
   time,
   association,
+  excluded,
   flags,
   reason,
   onPress,
@@ -70,12 +71,13 @@ export function TimelineRow({
   record: SourceRecord;
   time: string;
   association?: string;
+  excluded?: boolean;
   flags?: readonly Conflict[];
   reason: string;
   onPress: () => void;
 }) {
   const scheduled = record.kind === 'calendar';
-  const tone = scheduled ? 'neutral' : 'evidence';
+  const tone = scheduled || excluded ? 'neutral' : 'evidence';
   const labels = [...new Set(flags?.map((flag) => flag.label))];
   const nodeTone = labels.includes('Possible evidence conflict') ? 'conflict' : labels.length ? 'warning' : tone;
 
@@ -86,7 +88,8 @@ export function TimelineRow({
       style={({ pressed }) => [styles.card, styles.cardTop, pressed && styles.pressed]}>
       <View style={[styles.node, {
         borderColor: status[nodeTone].node,
-        backgroundColor: scheduled && !labels.length ? colors.surface : status[nodeTone].node,
+        backgroundColor: excluded || (scheduled && !labels.length) ? colors.surface : status[nodeTone].node,
+        borderStyle: excluded ? 'dashed' : 'solid',
       }]} />
       <View style={styles.fill}>
         <Text style={styles.secondary}>{time}</Text>
@@ -95,7 +98,7 @@ export function TimelineRow({
           {scheduled ? 'Calendar entry' : 'Photo'}{association ? ' · ' + association : ''}
         </Text>
         <Text style={styles.secondary}>{reason}</Text>
-        <Badge tone={tone}>{scheduled ? 'Scheduled' : 'Evidence'}</Badge>
+        <Badge tone={tone}>{excluded ? 'Excluded' : scheduled ? 'Scheduled' : 'Evidence'}</Badge>
         {labels.map((label) => (
           <Badge key={label} tone={label === 'Possible evidence conflict' ? 'conflict' : 'warning'}>{label}</Badge>
         ))}
