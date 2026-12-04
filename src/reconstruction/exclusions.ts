@@ -40,6 +40,15 @@ export function describeChanges(before: Timeline, after: Timeline, records: read
       if (!to.has(key)) changes.push(verb + ' “' + flag.label + '” for ' + flag.sources.map((s) => s.title).join(' and ') + '.');
     }
   }
+  for (const [from, to, verb] of [[before, after, 'Removed'], [after, before, 'Added']] as const) {
+    for (const gap of from.gaps.values()) {
+      if (to.gaps.get(gap.id)?.label === gap.label) continue;
+      const title = gap.label === 'Inferred' ? 'Possible transition' : gap.label;
+      const sources = gap.photos.map((photo) => photo.title).join(' and ')
+        || records.find((record) => record.id === gap.eventId)?.title;
+      changes.push(verb + ' ' + title + (sources ? ' for ' + sources : '') + '.');
+    }
+  }
   const oldClaims = explainGrouping(before);
   const newClaims = explainGrouping(after);
   const titles = new Map(records.map((record) => [record.id, record.title]));

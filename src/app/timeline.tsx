@@ -1,8 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
+import { TransitionItem } from '@/components/transition-item';
 import { ReconstructionChange } from '@/components/reconstruction-change';
 import { Badge, Banner, Screen, TimelineRow, styles } from '@/components/lifecache-ui';
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
@@ -44,6 +45,12 @@ export default function TimelineScreen() {
 
   const result = build.status === 'ready' ? build.result : undefined;
   const confidenceByRecord = result ? explainGrouping(result) : undefined;
+
+  const gapsAfter = new Map([...(result?.gaps.values() ?? [])].map((gap) => [gap.photos[0]?.id ?? gap.eventId, gap]));
+  function gapAfter(recordId: string) {
+    const gap = gapsAfter.get(recordId);
+    return gap ? <TransitionItem gap={gap} sample={isSample} /> : null;
+  }
 
   function openSource(recordId: string) {
     router.push({ pathname: '/item-details', params: { recordId, fromTimeline: 'true' } });
@@ -125,14 +132,16 @@ export default function TimelineScreen() {
           {result.events.map(({ event, photos }) => (
             <View key={event.id} style={styles.timelineSection}>
               {renderRow(event)}
+              {gapAfter(event.id)}
               {[...photos, ...(archivedByEvent.get(event.id) ?? [])]
                 .sort((a, b) => (a.photo.time.milliseconds ?? Infinity) - (b.photo.time.milliseconds ?? Infinity))
-                .map(({ photo, match }) => renderRow(
-                photo.record,
-                build.status === 'ready' && build.excluded.has(photo.record.id) ? undefined
-                  : photoNote(photo, match === 'place' ? 'Place match' : 'Tentative match'),
-                photo.time.milliseconds,
-              ))}
+                .map(({ photo, match }) => (
+                  <Fragment key={photo.record.id}>
+                    {renderRow(photo.record, build.status === 'ready' && build.excluded.has(photo.record.id) ? undefined
+                      : photoNote(photo, match === 'place' ? 'Place match' : 'Tentative match'), photo.time.milliseconds)}
+                    {gapAfter(photo.record.id)}
+                  </Fragment>
+                ))}
             </View>
           ))}
           {archived.size > 0 && (

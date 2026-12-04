@@ -26,3 +26,9 @@
 | Messaging-app photo | Media library | Unavailable | Unavailable | Unavailable |
 
 **Import path decision:** Use the date-filtered media-library list for Android photo import. It returned usable GPS for the geotagged original, preserved the capture time on both timed samples, and left missing fields blank on the controls. Recent photos remain available for manually selecting images without an indexed capture date. The photo picker remains available in the development comparison.
+
+## Phase 3.4 inference decision — 4 Dec 2026
+
+The track page requires a visible distinction between direct evidence and AI-generated inference and includes missing-event inference among its expected outputs. It leaves the qualifying algorithm unspecified. Eligibility of rules alone remains unconfirmed. The release plan therefore requires Phase 3.5 unless organizers clarify otherwise. Describe Phase 3.4 as deterministic on-device rules. [Official AD-05 track page](https://snh.hiringspectov.com/tracks/app-dev/)
+
+The baseline considers adjacent observations in a single timed event. It requires recorded offsets, distinct confirmed places, a 5–60 minute gap, and at least one photo linked to the calendar venue by place. Time-only links on both ends leave the suggestion unsupported. Intervening timed evidence or a possible evidence conflict affecting either photo also leaves the gap open.

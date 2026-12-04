@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { Text } from 'react-native';
 import { Button } from 'react-native-paper';
 
+import { TransitionItem } from '@/components/transition-item';
 import { ConflictDetails } from '@/components/conflict-details';
 import { Badge, Screen, SourceCard, styles } from '@/components/lifecache-ui';
 import { PhotoPlaceDetails } from '@/components/photo-place-details';
@@ -28,16 +29,21 @@ function SourceConfidence({ claim, explanation }: { claim: string; explanation: 
 }
 
 export default function ItemDetailsScreen() {
-  const { recordId, fromTimeline } = useLocalSearchParams<{ recordId: string; fromTimeline?: string }>();
+  const { recordId, gapId, fromTimeline } = useLocalSearchParams<{ recordId?: string; gapId?: string; fromTimeline?: string }>();
   const { state, dispatch, getTimeline } = useSession();
   const router = useRouter();
-  const excluded = state.excludedIds.includes(recordId);
+  const excluded = recordId !== undefined && state.excludedIds.includes(recordId);
   const record = state.records.find(({ id }) => id === recordId);
   const timeline = useMemo(() => fromTimeline === 'true'
     ? getTimeline(state.excludedIds) : undefined,
   [fromTimeline, getTimeline, state.excludedIds]);
-  const flags = timeline?.flags.get(recordId);
-  const association = timeline && record?.kind === 'photo' ? explainGrouping(timeline).get(recordId) : undefined;
+  if (gapId) {
+    const gap = timeline?.gaps.get(gapId);
+    return gap ? <TransitionItem gap={gap} sample={state.mode === 'sample'} details />
+      : <Screen><Text style={styles.secondary}>This gap is no longer in the active timeline.</Text></Screen>;
+  }
+  const flags = record && timeline?.flags.get(record.id);
+  const association = timeline && record?.kind === 'photo' ? explainGrouping(timeline).get(record.id) : undefined;
 
   if (!record) {
     return <Screen><Text style={styles.secondary}>This source is unavailable.</Text></Screen>;

@@ -12,6 +12,8 @@ test('excluding the market photo clears its venue flag and retains the original 
   expect(records.some((r) => r.id === 'market-photo')).toBe(true);
   expect(describeChanges(original, rebuilt, records)).toEqual([
     'Cleared “Differs from schedule” for Market Square photo and Photo walk.',
+    'Removed Possible transition for Station Square photo and Market Square photo.',
+    'Added Insufficient evidence for Station Square photo.',
   ]);
 });
 
@@ -26,6 +28,8 @@ test('restoring and excluding again use the correct result and direction each ti
     expect(restored.flags.get('market-photo')).toHaveLength(1);
     expect(describeChanges(excluded, restored, records)).toEqual([
       'Added “Differs from schedule” for Market Square photo and Photo walk.',
+      'Removed Insufficient evidence for Station Square photo.',
+      'Added Possible transition for Station Square photo and Market Square photo.',
     ]);
     expect(describeChanges(restored, restored, records)).toEqual([]);
   }

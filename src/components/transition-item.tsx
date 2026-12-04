@@ -1,0 +1,40 @@
+import { useRouter } from 'expo-router';
+import { Camera, Footprints } from 'lucide-react-native';
+import { Text } from 'react-native';
+
+import { Badge, Screen, SourceCard, styles } from './lifecache-ui';
+import { localClock } from '@/reconstruction/calendar-records';
+import { recordedClock } from '@/reconstruction/dates';
+import type { Transition } from '@/reconstruction/inference';
+
+export function TransitionItem({ gap, sample, details = false }: {
+  gap: Transition; sample: boolean; details?: boolean;
+}) {
+  const router = useRouter();
+  const inferred = gap.label === 'Inferred';
+  const title = inferred ? 'Possible transition' : 'Insufficient evidence';
+  const bounds = gap.bounds?.map((instant, i) => sample
+    ? recordedClock(gap.photos[i].capturedAt) : localClock(new Date(instant))).join('–');
+  if (!details) return (
+    <SourceCard title={title} description={bounds ?? gap.reason} icon={Footprints}
+      onPress={() => router.push({ pathname: '/item-details', params: { gapId: gap.id, fromTimeline: 'true' } })}>
+      {inferred && <Badge tone="inferred">Inferred</Badge>}
+      {inferred && <Text style={styles.secondary}>{gap.reason}</Text>}
+    </SourceCard>
+  );
+  return (
+    <Screen>
+      {sample && <Badge>Sample data</Badge>}
+      <Text accessibilityRole="header" style={styles.hero}>{title}</Text>
+      {inferred && <Badge tone="inferred">Inferred</Badge>}
+      {bounds && <Text style={styles.heading}>{bounds}</Text>}
+      {inferred && <Text style={styles.cardTitle}>Low confidence</Text>}
+      <Text style={styles.secondary}>{gap.reason}</Text>
+      {gap.photos.map((photo) => (
+        <SourceCard key={photo.id} title={photo.title} icon={Camera}
+          description={'Original photo · ' + recordedClock(photo.capturedAt)}
+          onPress={() => router.push({ pathname: '/item-details', params: { recordId: photo.id, fromTimeline: 'false' } })} />
+      ))}
+    </Screen>
+  );
+}
