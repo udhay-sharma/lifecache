@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import type { Conflict } from '@/reconstruction/conflicts';
 import type { SourceRecord } from '@/reconstruction/records';
 import { cardRadius, colors, fontSize, space, status, touchTarget } from '@/theme';
 
@@ -62,17 +63,21 @@ export function TimelineRow({
   record,
   time,
   association,
+  flags,
   reason,
   onPress,
 }: {
   record: SourceRecord;
   time: string;
   association?: string;
+  flags?: readonly Conflict[];
   reason: string;
   onPress: () => void;
 }) {
   const scheduled = record.kind === 'calendar';
   const tone = scheduled ? 'neutral' : 'evidence';
+  const labels = [...new Set(flags?.map((flag) => flag.label))];
+  const nodeTone = labels.includes('Possible evidence conflict') ? 'conflict' : labels.length ? 'warning' : tone;
 
   return (
     <Pressable
@@ -80,8 +85,8 @@ export function TimelineRow({
       onPress={onPress}
       style={({ pressed }) => [styles.card, styles.cardTop, pressed && styles.pressed]}>
       <View style={[styles.node, {
-        borderColor: status[tone].node,
-        backgroundColor: scheduled ? colors.surface : status[tone].node,
+        borderColor: status[nodeTone].node,
+        backgroundColor: scheduled && !labels.length ? colors.surface : status[nodeTone].node,
       }]} />
       <View style={styles.fill}>
         <Text style={styles.secondary}>{time}</Text>
@@ -91,6 +96,9 @@ export function TimelineRow({
         </Text>
         <Text style={styles.secondary}>{reason}</Text>
         <Badge tone={tone}>{scheduled ? 'Scheduled' : 'Evidence'}</Badge>
+        {labels.map((label) => (
+          <Badge key={label} tone={label === 'Possible evidence conflict' ? 'conflict' : 'warning'}>{label}</Badge>
+        ))}
       </View>
       {record.kind === 'photo' && record.image && <Image source={record.image} style={styles.thumbnail} />}
       <ChevronRight size={20} color={colors.secondary} />

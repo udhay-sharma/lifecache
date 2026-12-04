@@ -15,7 +15,7 @@ export type ConfirmedPlace = {
 const venueKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 const radians = (degrees: number) => degrees * Math.PI / 180;
 
-function distanceMeters(a: Coordinates, b: Coordinates) {
+export function distanceMeters(a: Coordinates, b: Coordinates) {
   const latitude = Math.sin(radians(b.latitude - a.latitude) / 2);
   const longitude = Math.sin(radians(b.longitude - a.longitude) / 2);
   const chord = latitude * latitude

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
@@ -7,17 +7,19 @@ import { Badge, Banner, Screen, TimelineRow, styles } from '@/components/lifecac
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
-import { groupRecords } from '@/reconstruction/grouping';
+import { reconstructTimeline } from '@/reconstruction/conflicts';
+import type { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
 import { sampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
 
 type BuildState =
   | { status: 'building' | 'error' }
-  | { status: 'ready'; result: ReturnType<typeof groupRecords> };
+  | { status: 'ready'; result: ReturnType<typeof reconstructTimeline> };
 
 export default function TimelineScreen() {
   const router = useRouter();
+  const { example } = useLocalSearchParams<{ example?: string }>();
   const { state } = useSession();
   const { records, places } = state;
   const isSample = state.mode === 'sample';
@@ -28,13 +30,13 @@ export default function TimelineScreen() {
     // Give the native screen a frame to display its loading state and respond to Back.
     const frame = requestAnimationFrame(() => {
       try {
-        setBuild({ status: 'ready', result: groupRecords(records, places) });
+        setBuild({ status: 'ready', result: reconstructTimeline(records, places, isSample) });
       } catch {
         setBuild({ status: 'error' });
       }
     });
     return () => cancelAnimationFrame(frame);
-  }, [records, places, attempt]);
+  }, [records, places, isSample, attempt]);
 
   const result = build.status === 'ready' ? build.result : undefined;
   const confidenceByRecord = result ? explainGrouping(result) : undefined;
@@ -57,13 +59,14 @@ export default function TimelineScreen() {
         record={record}
         time={time}
         association={association}
+        flags={result?.flags.get(record.id)}
         reason={(confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
         onPress={() => openSource(record.id)}
       />
     );
   }
 
-  const title = isSample ? sampleDay.title : formatDay(state.day);
+  const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 

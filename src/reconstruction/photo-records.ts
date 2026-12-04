@@ -36,6 +36,10 @@ export function photoRecordFromAsset(asset: PhotoAsset, source: 'photo-picker' |
     ? rawCoordinates
     : undefined;
   const sourceRef = asset.assetId ?? asset.uri;
+  const serial = asset.exif?.BodySerialNumber;
+  const deviceId = typeof serial === 'string' && serial.trim() && !/^(?:0+|unknown|n\/a|none)$/i.test(serial.trim())
+    ? JSON.stringify([asset.exif?.Make ?? '', asset.exif?.Model ?? '', serial.trim()])
+    : undefined;
 
   return {
     kind: 'photo',
@@ -43,6 +47,7 @@ export function photoRecordFromAsset(asset: PhotoAsset, source: 'photo-picker' |
       ? 'photo:library:' + sourceRef
       : asset.assetId ? 'photo:asset:' + asset.assetId : 'photo:uri:' + asset.uri,
     sourceRef,
+    deviceId,
     stableSourceId: Boolean(asset.assetId),
     title: asset.fileName?.trim() || 'Photo',
     capturedAt,
