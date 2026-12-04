@@ -62,11 +62,13 @@ export function TimelineRow({
   record,
   time,
   association,
+  reason,
   onPress,
 }: {
   record: SourceRecord;
   time: string;
   association?: string;
+  reason: string;
   onPress: () => void;
 }) {
   const scheduled = record.kind === 'calendar';
@@ -87,6 +89,7 @@ export function TimelineRow({
         <Text style={styles.secondary}>
           {scheduled ? 'Calendar entry' : 'Photo'}{association ? ' · ' + association : ''}
         </Text>
+        <Text style={styles.secondary}>{reason}</Text>
         <Badge tone={tone}>{scheduled ? 'Scheduled' : 'Evidence'}</Badge>
       </View>
       {record.kind === 'photo' && record.image && <Image source={record.image} style={styles.thumbnail} />}

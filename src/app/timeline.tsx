@@ -5,6 +5,7 @@ import { ActivityIndicator, Button } from 'react-native-paper';
 
 import { Badge, Banner, Screen, TimelineRow, styles } from '@/components/lifecache-ui';
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
+import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
 import { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
@@ -35,8 +36,11 @@ export default function TimelineScreen() {
     return () => cancelAnimationFrame(frame);
   }, [records, places, attempt]);
 
+  const result = build.status === 'ready' ? build.result : undefined;
+  const confidenceByRecord = result ? explainGrouping(result) : undefined;
+
   function openSource(recordId: string) {
-    router.push({ pathname: '/item-details', params: { recordId } });
+    router.push({ pathname: '/item-details', params: { recordId, fromTimeline: 'true' } });
   }
 
   function renderRow(record: SourceRecord, association?: string, alignedTime?: number) {
@@ -53,13 +57,13 @@ export default function TimelineScreen() {
         record={record}
         time={time}
         association={association}
+        reason={(confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
         onPress={() => openSource(record.id)}
       />
     );
   }
 
   const title = isSample ? sampleDay.title : formatDay(state.day);
-  const result = build.status === 'ready' ? build.result : undefined;
   const empty = records.length === 0;
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 

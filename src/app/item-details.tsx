@@ -1,26 +1,48 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { CalendarDays, Camera } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Text } from 'react-native';
 
 import { Badge, Screen, SourceCard, styles } from '@/components/lifecache-ui';
 import { PhotoPlaceDetails } from '@/components/photo-place-details';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
+import { explainGrouping, explainRecord, type ClaimConfidence } from '@/reconstruction/confidence';
 import { recordedClock } from '@/reconstruction/dates';
+import { groupRecords } from '@/reconstruction/grouping';
 import { alignPhotoTime } from '@/reconstruction/photo-time';
 import { resolveCalendarPlace } from '@/reconstruction/places';
+import type { CalendarRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
 
+function SourceConfidence({ claim, explanation }: { claim: string; explanation: ClaimConfidence }) {
+  const { level, reason } = explanation;
+  return (
+    <>
+      <Text style={styles.cardTitle}>{claim}</Text>
+      <Badge tone={level === 'Low' ? 'warning' : 'neutral'}>{level + ' confidence'}</Badge>
+      <Text style={styles.secondary}>{reason}</Text>
+    </>
+  );
+}
+
 export default function ItemDetailsScreen() {
-  const { recordId } = useLocalSearchParams<{ recordId: string }>();
+  const { recordId, fromTimeline } = useLocalSearchParams<{ recordId: string; fromTimeline?: string }>();
   const { state } = useSession();
   const record = state.records.find(({ id }) => id === recordId);
+  const association = useMemo(() => {
+    if (fromTimeline !== 'true' || record?.kind !== 'photo') return undefined;
+    return explainGrouping(groupRecords(state.records, state.places)).get(record.id);
+  }, [fromTimeline, record, state.records, state.places]);
 
   if (!record) {
     return <Screen><Text style={styles.secondary}>This source is unavailable.</Text></Screen>;
   }
 
   const scheduled = record.kind === 'calendar';
+  const sourceConfidence = explainRecord(record);
+  const linkedEntries = state.records.filter((entry): entry is CalendarRecord =>
+    entry.kind === 'calendar' && association?.sourceIds.includes(entry.id) === true);
   const time = scheduled
     ? state.mode === 'sample' ? recordedClock(record.start) + '–' + recordedClock(record.end) : calendarTimeLabel(record)
     : recordedClock(record.capturedAt);
@@ -48,12 +70,24 @@ export default function ItemDetailsScreen() {
         )}
       </SourceCard>
       {!scheduled && state.mode === 'personal' && <PhotoPlaceDetails key={record.id} photo={record} />}
-      <Text style={styles.heading}>Why?</Text>
-      <Text style={styles.secondary}>
-        {scheduled ? 'The calendar records this plan.' : record.capturedAt
-          ? 'The photo records this capture time.'
-          : 'The photo is available, and its capture time is unknown.'}
-      </Text>
+      <Text accessibilityRole="header" style={styles.heading}>Why?</Text>
+      <SourceConfidence claim={scheduled ? 'Scheduled time' : 'Capture time'} explanation={sourceConfidence} />
+      {association && (
+        <>
+          <SourceConfidence claim="Event association" explanation={association} />
+          {linkedEntries.map((entry) => (
+            <SourceCard
+              key={entry.id}
+              title={entry.title}
+              description={state.mode === 'sample'
+                ? recordedClock(entry.start) + '–' + recordedClock(entry.end)
+                : calendarTimeLabel(entry)}
+              icon={CalendarDays}>
+              <Text style={styles.secondary}>Calendar entry</Text>
+            </SourceCard>
+          ))}
+        </>
+      )}
     </Screen>
   );
 }
