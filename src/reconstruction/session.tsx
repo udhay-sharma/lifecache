@@ -20,6 +20,7 @@ type Action =
   | { type: 'selectDay'; day: Date }
   | { type: 'replaceSource'; kind: SourceRecord['kind']; records: Session['records'] }
   | { type: 'setStatus'; status: Session['status'] }
+  | { type: 'correctOffset'; id: string; offset?: string }
   | { type: 'confirmPlace'; photoId: string; venue: string };
 
 function localDay(date = new Date()) {
@@ -69,6 +70,9 @@ function updateSession(state: Session, action: Action): Session {
         records: [...state.records.filter((record) => record.kind !== action.kind), ...action.records],
         status: 'idle',
       };
+    case 'correctOffset':
+      return { ...state, change: undefined, records: state.records.map((record) =>
+        record.kind === 'photo' && record.id === action.id ? { ...record, selectedOffset: action.offset } : record) };
     case 'confirmPlace': {
       const photo = state.records.find((record) => record.id === action.photoId);
       if (state.mode !== 'personal' || photo?.kind !== 'photo' || !photo.coordinates) return state;

@@ -1,5 +1,8 @@
 import type { TransitionFeatures, TransitionMethod } from './inference';
-import model from './transition-model-v1.json';
+const loadStart = performance.now();
+// Keep the bundled JSON load inside the measured interval.
+const model: typeof import('./transition-model-v1.json') = require('./transition-model-v1.json');
+export const modelLoadMs = performance.now() - loadStart;
 
 type TreeNode = {
   splitColumn?: number;

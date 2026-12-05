@@ -9,7 +9,8 @@
       "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": { "EXPO_PUBLIC_VERIFY_MVP": "1" }
     },
     "production": {
       "autoIncrement": true

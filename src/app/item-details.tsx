@@ -8,6 +8,7 @@ import { Button } from 'react-native-paper';
 import { TransitionItem } from '@/components/transition-item';
 import { ConflictDetails } from '@/components/conflict-details';
 import { Badge, Screen, SourceCard, styles } from '@/components/lifecache-ui';
+import { PhotoOffset } from '@/components/photo-offset';
 import { PhotoPlaceDetails } from '@/components/photo-place-details';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord, type ClaimConfidence } from '@/reconstruction/confidence';
@@ -87,6 +88,10 @@ export default function ItemDetailsScreen() {
           <Image source={record.image} style={styles.largeImage} accessibilityLabel={record.title} />
         )}
       </SourceCard>
+      {!scheduled && state.mode === 'personal' && ['assumed', 'corrected'].includes(alignPhotoTime(record).status) && (
+        <PhotoOffset key={record.id} value={record.selectedOffset}
+          onChange={(offset) => dispatch({ type: 'correctOffset', id: record.id, offset })} />
+      )}
       {!scheduled && state.mode === 'personal' && <PhotoPlaceDetails key={record.id} photo={record} />}
       <Text accessibilityRole="header" style={styles.heading}>Why?</Text>
       <SourceConfidence claim={scheduled ? 'Scheduled time' : 'Capture time'} explanation={sourceConfidence} />

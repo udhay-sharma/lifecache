@@ -12,6 +12,7 @@ import { formatDay, recordedClock } from '@/reconstruction/dates';
 import { describeChanges, type SourceChange, type Timeline } from '@/reconstruction/exclusions';
 import type { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
+import { modelLoadMs } from '@/reconstruction/transition-model';
 import { sampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
 
@@ -22,7 +23,8 @@ type BuildState =
 
 export default function TimelineScreen() {
   const router = useRouter();
-  const { example } = useLocalSearchParams<{ example?: string }>();
+  const { example, started } = useLocalSearchParams<{ example?: string; started?: string }>();
+  const [layoutMs, setLayoutMs] = useState<number>();
   const { state, dispatch, getTimeline } = useSession();
   const { records, excludedIds, change } = state;
   const isSample = state.mode === 'sample';
@@ -87,7 +89,7 @@ export default function TimelineScreen() {
     );
   }
 
-  const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : sampleDay.title) : formatDay(state.day);
+  const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : example === 'timing' ? '100-photo example' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
   const archived = new Map<string, SourceRecord>();
   const archivedByEvent = new Map<string, Timeline['events'][number]['photos']>();
@@ -131,6 +133,14 @@ export default function TimelineScreen() {
         </>
       ) : result && (
         <>
+          {example === 'timing' && process.env.EXPO_PUBLIC_VERIFY_MVP === '1' && (
+            <View onLayout={() => { const ms = performance.now() - Number(started); setLayoutMs((first) => first ?? ms); }}>
+              <Text style={styles.secondary}>100 prepared photos · 10 calendar entries</Text>
+              <Text style={styles.secondary}>Timeline to first layout: {layoutMs?.toFixed(1) ?? '…'} ms</Text>
+              <Text style={styles.secondary}>Inference: {result.inferenceMs.toFixed(2)} ms</Text>
+              <Text style={styles.secondary}>Bundled model load: {modelLoadMs.toFixed(2)} ms</Text>
+            </View>
+          )}
           {result.duplicateCount > 0 && (
             <Text style={styles.secondary}>
               {result.duplicateCount === 1 ? '1 repeated record counted once.' : `${result.duplicateCount} repeat selections omitted.`}
@@ -200,6 +210,7 @@ function photoNote(
   const notes = [];
   if (match) notes.push(match);
   if (photo?.time.status === 'assumed') notes.push('Assumed time zone');
+  if (photo?.time.status === 'corrected') notes.push('Selected time zone');
   if (photo?.possibleDuplicateOf) notes.push('Possible duplicate');
   return notes.join(' · ');
 }

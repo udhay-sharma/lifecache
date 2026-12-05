@@ -30,6 +30,8 @@ export function explainRecord(record: SourceRecord): ClaimConfidence {
   switch (alignPhotoTime(record).status) {
     case 'recorded':
       return { level: 'High', reason: 'The original photo metadata records the capture time and its time zone.', sourceIds };
+    case 'corrected':
+      return { level: 'Medium', reason: 'Alignment uses the capture time and your selected offset, UTC' + record.selectedOffset + '.', sourceIds };
     case 'assumed':
       return { level: 'Medium', reason: 'The photo records a capture time, and alignment uses the phone time zone because the photo has no offset.', sourceIds };
     case 'unavailable':

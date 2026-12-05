@@ -89,5 +89,7 @@ export function reconstructTimeline(records: readonly SourceRecord[], places: re
     previous.push(observation);
     cameras.set(record.deviceId, previous);
   }
-  return { ...grouped, flags, gaps: inferTransitions(grouped, flags, places, sample, trainedTransition) };
+  const start = performance.now();
+  const gaps = inferTransitions(grouped, flags, places, sample, trainedTransition);
+  return { ...grouped, flags, gaps, inferenceMs: performance.now() - start };
 }

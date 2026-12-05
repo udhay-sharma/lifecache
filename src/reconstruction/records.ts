@@ -18,6 +18,7 @@ type PhotoRecord = {
   stableSourceId?: boolean;
   contentHash?: string;
   sourceOffset?: string;
+  selectedOffset?: string;
   rawCoordinates?: Coordinates;
   coordinates?: Coordinates;
   placeId?: string;

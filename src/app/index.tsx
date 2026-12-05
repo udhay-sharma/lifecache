@@ -5,6 +5,7 @@ import { Button, Card } from 'react-native-paper';
 
 import { Badge, Screen, styles } from '@/components/lifecache-ui';
 import { loadSampleDay, reconstructionCases } from '@/reconstruction/sample';
+import { verificationDay } from '@/reconstruction/verification-day';
 import { useSession } from '@/reconstruction/session';
 
 export default function HomeScreen() {
@@ -44,10 +45,16 @@ export default function HomeScreen() {
           <Badge>Sample data</Badge>
         </Card.Content>
       </Card>
-      {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && (
+      {process.env.EXPO_PUBLIC_VERIFY_MVP === '1' && <Button onPress={() => {
+        const records = verificationDay();
+        const started = performance.now();
+        dispatch({ type: 'start', mode: 'sample', day: loadSampleDay().day, records });
+        router.navigate({ pathname: '/timeline', params: { example: 'timing', started: String(started) } });
+      }}>Time a 100-photo example</Button>}
+      {((__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1') || process.env.EXPO_PUBLIC_VERIFY_MVP === '1') && (
         <Button onPress={() => {
           dispatch({ type: 'start', mode: 'sample', day: loadSampleDay().day,
-            records: [...reconstructionCases.calendarOverlap, ...reconstructionCases.contradictoryPhotos] });
+            records: [...reconstructionCases.calendarOverlap, ...reconstructionCases.contradictoryPhotos, ...reconstructionCases.ambiguousGrouping] });
           router.navigate({ pathname: '/timeline', params: { example: 'conflicts' } });
         }}>Try conflict examples</Button>
       )}

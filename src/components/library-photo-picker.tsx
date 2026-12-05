@@ -23,7 +23,7 @@ export function LibraryPhotoPicker({
   day: Date;
   selected: readonly PhotoRecord[];
   onCancel: () => void;
-  onConfirm: (photos: PhotoRecord[]) => void;
+  onConfirm: (photos: PhotoRecord[], elapsedMs?: number) => void;
 }) {
   const [scope, setScope] = useState<Scope>('day');
   const [assets, setAssets] = useState<LibraryPhoto[]>([]);
@@ -93,9 +93,9 @@ export function LibraryPhotoPicker({
     setReadable([]);
   }
 
-  function finish(photos: PhotoRecord[]) {
+  function finish(photos: PhotoRecord[], elapsedMs?: number) {
     closed.current = true;
-    onConfirm(photos);
+    onConfirm(photos, elapsedMs);
   }
 
   async function confirm() {
@@ -104,10 +104,11 @@ export function LibraryPhotoPicker({
     setImporting(true);
     setError('');
     try {
+      const start = performance.now();
       const { photos, failed } = await readPhotoSelection([...draft.values()]);
       if (closed.current) return;
       if (failed === 0) {
-        finish(photos);
+        finish(photos, performance.now() - start);
       } else {
         setReadable(photos);
         setReadFailed(true);

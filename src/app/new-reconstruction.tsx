@@ -216,7 +216,10 @@ export default function NewReconstructionScreen() {
           day={state.day}
           selected={photoRecords}
           onCancel={() => setShowLibrary(false)}
-          onConfirm={(records) => {
+          onConfirm={(records, elapsedMs) => {
+            if (elapsedMs !== undefined && process.env.EXPO_PUBLIC_VERIFY_MVP === '1') {
+              setMessage('Photo selection read: ' + elapsedMs.toFixed(1) + ' ms');
+            }
             dispatch({ type: 'replaceSource', kind: 'photo', records });
             setShowLibrary(false);
           }}
