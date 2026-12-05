@@ -13,13 +13,16 @@ export type Transition = {
   reason: string;
   photos: PhotoRecord[];
   bounds?: readonly [number, number];
+  modelVersion?: string;
 };
 
-export type TransitionMethod = (features: {
+export type TransitionFeatures = {
   elapsedMinutes: number;
   distanceMeters?: number;
   placeMatches: number;
-}) => boolean;
+};
+
+export type TransitionMethod = ((features: TransitionFeatures) => boolean) & { modelVersion?: string };
 
 // A confirmed venue match anchors the pair to its outing.
 export const transitionRules: TransitionMethod = ({ placeMatches }) => placeMatches > 0;
@@ -27,7 +30,7 @@ export const transitionRules: TransitionMethod = ({ placeMatches }) => placeMatc
 function evaluatePair(
   first: Observation, last: Observation, places: readonly ConfirmedPlace[], sample: boolean,
   flags: ReadonlyMap<string, Conflict[]>, otherTimes: readonly number[], method: TransitionMethod,
-): Pick<Transition, 'label' | 'reason' | 'bounds'> {
+): Pick<Transition, 'label' | 'reason' | 'bounds' | 'modelVersion'> {
   const a = first.photo;
   const b = last.photo;
   function insufficient(reason: string) {
@@ -62,9 +65,12 @@ function evaluatePair(
       ? distanceMeters(a.record.coordinates, b.record.coordinates) : undefined,
     placeMatches: Number(first.match === 'place') + Number(last.match === 'place'),
   });
-  if (!supported) return insufficient('The link between these photos and the same outing is too weak.');
+  if (!supported) return {
+    ...insufficient('The two observations provide too little support for a move during this outing.'),
+    modelVersion: method.modelVersion,
+  };
   return {
-    label: 'Inferred', bounds: [start, end],
+    label: 'Inferred', bounds: [start, end], modelVersion: method.modelVersion,
     reason: from.name && to.name
       ? 'The photos suggest a possible move from ' + from.name + ' to ' + to.name + ' between their capture times.'
       : 'The photos suggest a possible move between their two confirmed locations.',

@@ -32,3 +32,11 @@
 The track page requires a visible distinction between direct evidence and AI-generated inference and includes missing-event inference among its expected outputs. It leaves the qualifying algorithm unspecified. Eligibility of rules alone remains unconfirmed. The release plan therefore requires Phase 3.5 unless organizers clarify otherwise. Describe Phase 3.4 as deterministic on-device rules. [Official AD-05 track page](https://snh.hiringspectov.com/tracks/app-dev/)
 
 The baseline considers adjacent observations in a single timed event. It requires recorded offsets, distinct confirmed places, a 5–60 minute gap, and at least one photo linked to the calendar venue by place. Time-only links on both ends leave the suggestion unsupported. Intervening timed evidence or a possible evidence conflict affecting either photo also leaves the gap open.
+
+## Phase 3.5 transition model — 5 Dec 2026
+
+The Android reconstruction runs a bundled decision tree, version 1.0.0. Node.js trains it with `ml-cart@2.1.1`. The phone evaluates the exported JSON in TypeScript and needs no network request. The Phase 3.4 checks for eligible source photos still apply before classification. An inferred move always has low confidence, the two photo links, and a time range bounded by their capture times.
+
+The training set contains 24 hand-labelled synthetic examples, 12 supported and 12 weak. Inputs in order are elapsed minutes, distance in metres (−1 encodes unknown), and the number of photos matched to the calendar venue by place. The labels are 1 for a supported suggestion and 0 for insufficient support. Sample Day and the separate evaluation event were kept out of training.
+
+The exported classifier matched 8 of 8 held-out synthetic labels, four of each class. Accuracy on real events is unmeasured. Reproduce the export check with `node scripts/train-transition-model.cjs --check`. On 5 Dec 2026 the project owner confirmed on Android that the single low-confidence 14:18–14:41 inference showed v1.0.0 and linked both original photos. Excluding the market photo yielded Insufficient evidence. Restoring it brought back the interval and venue flag on repeated checks.

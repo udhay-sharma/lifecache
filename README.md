@@ -2,6 +2,12 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## LifeCache transition model
+
+LifeCache evaluates a bundled decision tree on the phone after checking that both photos are eligible. Version 1.0.0 was trained on a small hand-labelled set of 24 synthetic feature rows. Eight separately labelled synthetic rows and the sample outing were held out of training. The labels describe support for a possible move. Real-world accuracy has yet to be measured.
+
+Run `node scripts/train-transition-model.cjs --check` to reproduce and compare the bundled model. Run the same command without `--check` to regenerate it.
+
 ## Get started
 
 1. Install dependencies

@@ -1,4 +1,5 @@
 import type { ClaimConfidence } from './confidence';
+import { trainedTransition } from './transition-model';
 import { inferTransitions } from './inference';
 import { groupRecords } from './grouping';
 import { distanceMeters, resolveCalendarPlace, resolvePhotoPlace, type ConfirmedPlace } from './places';
@@ -88,5 +89,5 @@ export function reconstructTimeline(records: readonly SourceRecord[], places: re
     previous.push(observation);
     cameras.set(record.deviceId, previous);
   }
-  return { ...grouped, flags, gaps: inferTransitions(grouped, flags, places, sample) };
+  return { ...grouped, flags, gaps: inferTransitions(grouped, flags, places, sample, trainedTransition) };
 }

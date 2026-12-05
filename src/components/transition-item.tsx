@@ -30,6 +30,7 @@ export function TransitionItem({ gap, sample, details = false }: {
       {bounds && <Text style={styles.heading}>{bounds}</Text>}
       {inferred && <Text style={styles.cardTitle}>Low confidence</Text>}
       <Text style={styles.secondary}>{gap.reason}</Text>
+      {gap.modelVersion && <Text style={styles.secondary}>On-device decision tree · v{gap.modelVersion}</Text>}
       {gap.photos.map((photo) => (
         <SourceCard key={photo.id} title={photo.title} icon={Camera}
           description={'Original photo · ' + recordedClock(photo.capturedAt)}
