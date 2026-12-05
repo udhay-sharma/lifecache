@@ -44,7 +44,7 @@ export default function HomeScreen() {
           <Badge>Sample data</Badge>
         </Card.Content>
       </Card>
-      {__DEV__ && (
+      {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && (
         <Button onPress={() => {
           dispatch({ type: 'start', mode: 'sample', day: loadSampleDay().day,
             records: [...reconstructionCases.calendarOverlap, ...reconstructionCases.contradictoryPhotos] });

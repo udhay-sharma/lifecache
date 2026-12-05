@@ -76,7 +76,6 @@ export default function NewReconstructionScreen() {
     reading.current = true;
     setCalendarStatus('loading');
     setMessage('');
-    dispatch({ type: 'replaceSource', kind: 'calendar', records: [] });
 
     try {
       const result = await readCalendar(day);
@@ -144,6 +143,9 @@ export default function NewReconstructionScreen() {
             Open Settings
           </Button>
         )}
+        {calendarRecords.length > 0 && ['denied', 'settings', 'error'].includes(calendarStatus) && (
+          <Banner>Showing the entries from your last successful import.</Banner>
+        )}
         {calendarRecords.length > 0 && (
           <View style={styles.card}>
             {calendarRecords.map((record) => (
@@ -191,7 +193,7 @@ export default function NewReconstructionScreen() {
                   <View style={styles.fill}>
                     <Text style={styles.cardTitle}>{record.title}</Text>
                     <Text style={styles.secondary}>
-                      {record.capturedAt ? 'Captured ' + record.capturedAt.replace('T', ' · ') : 'Capture time unavailable'}
+                      {record.capturedAt ? 'Captured ' + record.capturedAt.slice(0, 10) + ' · ' + record.capturedAt.slice(11, 16) : 'Capture time unavailable'}
                     </Text>
                     <Text style={styles.secondary}>
                       {record.sourceOffset ? 'Time zone offset ' + record.sourceOffset : 'Time zone offset unavailable'}
@@ -220,10 +222,10 @@ export default function NewReconstructionScreen() {
           }}
         />
       )}
-      {__DEV__ && Platform.OS === 'android' && (
+      {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && Platform.OS === 'android' && (
         <PhotoSourceComparison key={state.day.getTime()} day={state.day} />
       )}
-      {__DEV__ && <GroupingPreview records={state.records} places={state.places} />}
+      {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && <GroupingPreview records={state.records} places={state.places} />}
       {message ? <Banner>{message}</Banner> : null}
       <Button
         mode="contained"

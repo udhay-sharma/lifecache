@@ -1,4 +1,5 @@
 import { launchImageLibraryAsync } from 'expo-image-picker';
+import type { PhotoRecord } from './records';
 import type { Asset } from 'expo-media-library/legacy';
 
 import { calendarDayBounds } from './calendar-records';
@@ -67,4 +68,12 @@ export async function readLibraryPhoto(asset: LibraryPhoto) {
       GPSLongitude: info.location?.longitude,
     },
   }, 'media-library');
+}
+
+export async function readPhotoSelection(items: readonly (LibraryPhoto | PhotoRecord)[], read = readLibraryPhoto) {
+  const results = await Promise.allSettled(items.map(async (item) =>
+    'kind' in item ? item : read(item),
+  ));
+  const photos = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+  return { photos, failed: results.length - photos.length };
 }

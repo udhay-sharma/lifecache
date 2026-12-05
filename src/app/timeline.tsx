@@ -33,6 +33,9 @@ export default function TimelineScreen() {
     // Give the native screen a frame to display its loading state and respond to Back.
     const frame = requestAnimationFrame(() => {
       try {
+        if (__DEV__ && process.env.EXPO_PUBLIC_TEST_REBUILD === '1' && attempt === 0) {
+          throw new Error('Simulated first build failure');
+        }
         const result = getTimeline(excludedIds);
         setBuild({ status: 'ready', result, baseline: getTimeline([]), excluded: new Set(excludedIds), change,
           changes: change ? describeChanges(getTimeline(change.previousIds), result, records) : [] });
@@ -133,7 +136,12 @@ export default function TimelineScreen() {
               {result.duplicateCount === 1 ? '1 repeated record counted once.' : `${result.duplicateCount} repeat selections omitted.`}
             </Text>
           )}
-          {noCalendar && result.unassigned.length > 0 && <Text style={styles.secondary}>No calendar entries to group these records.</Text>}
+          {!isSample && (noCalendar || !records.some((record) => record.kind === 'photo')) && (
+            <View>
+              <Banner>{noCalendar ? 'Only photos are available for this timeline.' : 'Only calendar entries are available for this timeline.'}</Banner>
+              <Button onPress={() => router.back()}>Back to sources</Button>
+            </View>
+          )}
           {result.events.map(({ event, photos }) => (
             <View key={event.id} style={styles.timelineSection}>
               {renderRow(event)}

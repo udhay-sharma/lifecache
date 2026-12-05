@@ -21,7 +21,7 @@ export function ConflictDetails({ flags, sample }: { flags: readonly Conflict[];
             const calendar = source.kind === 'calendar';
             const time = calendar
               ? sample ? recordedClock(source.start) + '–' + recordedClock(source.end) : calendarTimeLabel(source)
-              : source.capturedAt?.slice(11, 19) ?? 'Time unavailable';
+              : recordedClock(source.capturedAt);
             return (
               <SourceCard key={source.id} title={source.title} icon={calendar ? CalendarDays : Camera}
                 description={(calendar ? 'Calendar entry · ' : 'Photo · ') + time}
