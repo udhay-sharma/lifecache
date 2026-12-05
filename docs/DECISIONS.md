@@ -16,14 +16,14 @@
 - Use the SDK 58 legacy media-library API for this Android comparison. Its location reader uses Android's original-file API. The original-file read recovered GPS that the system picker did not provide. [Expo SDK 58 MediaLibrary (legacy)](https://docs.expo.dev/versions/v58.0.0/sdk/media-library-legacy/)
 - Show photo readings only in the development app. Record whether each field matches, is missing as expected, is unavailable, or mismatches. Keep exact personal times, names, and coordinates out of this log.
 
-| Photo | Import path | Capture time | Time-zone offset | GPS |
-| --- | --- | --- | --- | --- |
-| Geotagged original | Photo picker | Matches Gallery to the minute | Unavailable | Mismatch (returned 0,0) |
-| Geotagged original | Media library | Matches the picker to the second and Gallery to the minute | Unavailable | Coordinates returned, consistent with the Gallery location |
-| Photo without a geotag | Photo picker | Matches the media library to the second | Unavailable | Unavailable (expected for the untagged control) |
-| Photo without a geotag | Media library | Matches the picker to the second | Unavailable | Unavailable (expected for the untagged control) |
-| Messaging-app photo | Photo picker | Unavailable | Unavailable | Unavailable |
-| Messaging-app photo | Media library | Unavailable | Unavailable | Unavailable |
+| Photo                  | Import path   | Capture time                                               | Time-zone offset | GPS                                                        |
+| ---------------------- | ------------- | ---------------------------------------------------------- | ---------------- | ---------------------------------------------------------- |
+| Geotagged original     | Photo picker  | Matches Gallery to the minute                              | Unavailable      | Mismatch (returned 0,0)                                    |
+| Geotagged original     | Media library | Matches the picker to the second and Gallery to the minute | Unavailable      | Coordinates returned, consistent with the Gallery location |
+| Photo without a geotag | Photo picker  | Matches the media library to the second                    | Unavailable      | Unavailable (expected for the untagged control)            |
+| Photo without a geotag | Media library | Matches the picker to the second                           | Unavailable      | Unavailable (expected for the untagged control)            |
+| Messaging-app photo    | Photo picker  | Unavailable                                                | Unavailable      | Unavailable                                                |
+| Messaging-app photo    | Media library | Unavailable                                                | Unavailable      | Unavailable                                                |
 
 **Import path decision:** Use the date-filtered media-library list for Android photo import. It returned usable GPS for the geotagged original, preserved the capture time on both timed samples, and left missing fields blank on the controls. Recent photos remain available for manually selecting images without an indexed capture date. The photo picker remains available in the development comparison.
 
@@ -40,3 +40,10 @@ The Android reconstruction runs a bundled decision tree, version 1.0.0. Node.js 
 The training set contains 24 hand-labelled synthetic examples, 12 supported and 12 weak. Inputs in order are elapsed minutes, distance in metres (−1 encodes unknown), and the number of photos matched to the calendar venue by place. The labels are 1 for a supported suggestion and 0 for insufficient support. Sample Day and the separate evaluation event were kept out of training.
 
 The exported classifier matched 8 of 8 held-out synthetic labels, four of each class. Accuracy on real events is unmeasured. Reproduce the export check with `node scripts/train-transition-model.cjs --check`. On 5 Dec 2026 the project owner confirmed on Android that the single low-confidence 14:18–14:41 inference showed v1.0.0 and linked both original photos. Excluding the market photo yielded Insufficient evidence. Restoring it brought back the interval and venue flag on repeated checks.
+
+## 2026-12-05 UI decisions (Phase 5)
+
+- Visual direction: "Bold" layout with the "Mocha" palette (brown accent, rose for flagged items). Mockups in docs/design/.
+- Light mode only for this release. Dark mode would require replacing the static colour tokens in src/theme.ts with a theme hook in every component, so it is deferred.
+- Navigation changes from a plain stack to a bottom tab bar: Home, raised "+" (New reconstruction), Timeline, Settings. New reconstruction and Item Details stay in the root stack, so the tab bar is hidden on them.
+- No new native libraries. All polish uses packages already installed (Reanimated, expo-haptics, expo-image, react-native-svg, Lucide, Paper).
