@@ -53,7 +53,8 @@ export function groupRecords(records: readonly SourceRecord[], places: readonly 
   const unassigned: AlignedPhoto[] = [];
   const windows: { group: EventGroup; start: number; end: number; placeId?: string }[] = [];
 
-  for (const record of uniqueRecords(records)) {
+  const unique = uniqueRecords(records);
+  for (const record of unique) {
     if (record.kind === 'photo') {
       photos.push({ record, time: alignPhotoTime(record) });
     } else if (record.allDay) {
@@ -115,5 +116,5 @@ export function groupRecords(records: readonly SourceRecord[], places: readonly 
     }
   }
 
-  return { events: windows.map(({ group }) => group), allDay, uncertain, unassigned };
+  return { duplicateCount: records.length - unique.length, events: windows.map(({ group }) => group), allDay, uncertain, unassigned };
 }

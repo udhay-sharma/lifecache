@@ -128,6 +128,11 @@ export default function TimelineScreen() {
         </>
       ) : result && (
         <>
+          {result.duplicateCount > 0 && (
+            <Text style={styles.secondary}>
+              {result.duplicateCount === 1 ? '1 repeated record counted once.' : `${result.duplicateCount} repeat selections omitted.`}
+            </Text>
+          )}
           {noCalendar && result.unassigned.length > 0 && <Text style={styles.secondary}>No calendar entries to group these records.</Text>}
           {result.events.map(({ event, photos }) => (
             <View key={event.id} style={styles.timelineSection}>

@@ -77,6 +77,7 @@ test('matches the event start, excludes the end and treats all-day plans as cont
 
 test('groups the Sample Day records with the expected support', () => {
   const result = groupRecords(sampleDay.records);
+  expect(result.duplicateCount).toBe(1);
   expect(result.events.map(({ event, photos }) => [
     event.id,
     photos.map(({ photo, match }) => [photo.record.id, match]),
