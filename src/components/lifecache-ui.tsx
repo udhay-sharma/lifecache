@@ -1,8 +1,10 @@
 import { Image } from 'expo-image';
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { Calendar, ChevronRight, EyeOff, Image as ImageIcon, Route, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import Svg, { Circle, Line } from 'react-native-svg';
 
 import type { Conflict } from '@/reconstruction/conflicts';
 import type { SourceRecord } from '@/reconstruction/records';
@@ -59,6 +61,65 @@ export function Banner({ children }: { children: string }) {
   return <Text accessibilityLiveRegion="polite" style={styles.banner}>{children}</Text>;
 }
 
+const pathIcons = {
+  scheduled: Calendar, evidence: ImageIcon, inferred: Route,
+  warning: TriangleAlert, conflict: TriangleAlert, excluded: EyeOff,
+};
+
+type PathKind = keyof typeof pathIcons;
+
+export function PathChip({ children, tone = 'neutral', dimmed = false }: {
+  children: string; tone?: keyof typeof status; dimmed?: boolean;
+}) {
+  const ink = status[tone];
+  return (
+    <Text style={[styles.badge, styles.pathChip, {
+      color: dimmed ? colors.secondary : ink.foreground,
+      borderColor: ink.node,
+      backgroundColor: tone === 'neutral' || tone === 'inferred' ? colors.background : ink.background,
+    }]}>{children}</Text>
+  );
+}
+
+export function PathRow({ kind, onPress, children, thumbnail }: {
+  kind: PathKind; onPress: () => void; children: ReactNode; thumbnail?: ReactNode;
+}) {
+  const Icon = pathIcons[kind];
+  const tone = status[kind === 'excluded' || kind === 'scheduled' ? 'neutral' : kind];
+  const flagged = kind === 'warning' || kind === 'conflict';
+  const solid = flagged || kind === 'evidence';
+  const dashed = kind === 'inferred' || kind === 'excluded';
+  const iconColor = solid ? (flagged ? tone.background : colors.onAccent) : tone.foreground;
+
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => [styles.pathRow, pressed && styles.pressed]}>
+      <View style={styles.rail}>
+        <View style={styles.connector}>
+          <Svg width="100%" height="100%" accessible={false}>
+            <Line x1={1} x2={1} y1={0} y2="100%" stroke={status.neutral.node}
+              strokeWidth={1} strokeDasharray={dashed ? '3 4' : undefined} />
+          </Svg>
+        </View>
+        <View style={styles.node}>
+          <Svg width={26} height={26} style={StyleSheet.absoluteFill} accessible={false}>
+            <Circle cx={13} cy={13} r={12} stroke={tone.node} strokeWidth={1.5}
+              fill={solid ? tone.node : colors.background} strokeDasharray={dashed ? '4 3' : undefined} />
+          </Svg>
+          <Icon size={15} color={iconColor} accessible={false} />
+        </View>
+      </View>
+      <View style={[styles.pathBody, flagged && {
+        backgroundColor: tone.background, borderColor: tone.node, borderWidth: 1,
+        padding: space.md, borderRadius: cardRadius,
+      }]}>
+        <View style={styles.fill}>{children}</View>
+        {thumbnail}
+      </View>
+    </Pressable>
+  );
+}
+
 export function TimelineRow({
   record,
   time,
@@ -77,35 +138,31 @@ export function TimelineRow({
   onPress: () => void;
 }) {
   const scheduled = record.kind === 'calendar';
-  const tone = scheduled || excluded ? 'neutral' : 'evidence';
   const labels = [...new Set(flags?.map((flag) => flag.label))];
-  const nodeTone = labels.includes('Possible evidence conflict') ? 'conflict' : labels.length ? 'warning' : tone;
+  let kind: PathKind = scheduled ? 'scheduled' : 'evidence';
+  if (excluded) kind = 'excluded';
+  else if (labels.includes('Possible evidence conflict')) kind = 'conflict';
+  else if (labels.length) kind = 'warning';
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.card, styles.cardTop, pressed && styles.pressed]}>
-      <View style={[styles.node, {
-        borderColor: status[nodeTone].node,
-        backgroundColor: excluded || (scheduled && !labels.length) ? colors.surface : status[nodeTone].node,
-        borderStyle: excluded ? 'dashed' : 'solid',
-      }]} />
-      <View style={styles.fill}>
-        <Text style={styles.secondary}>{time}</Text>
-        <Text style={styles.cardTitle}>{record.title}</Text>
-        <Text style={styles.secondary}>
-          {scheduled ? 'Calendar entry' : 'Photo'}{association ? ' · ' + association : ''}
-        </Text>
-        <Text style={styles.secondary}>{reason}</Text>
-        <Badge tone={tone}>{excluded ? 'Excluded' : scheduled ? 'Scheduled' : 'Evidence'}</Badge>
+    <PathRow kind={kind} onPress={onPress} thumbnail={
+      record.kind === 'photo' && record.image && <Image source={record.image} style={styles.thumbnail} />
+    }>
+      <Text style={styles.secondary}>{time}</Text>
+      <Text style={[styles.cardTitle, excluded && styles.dimmed]}>{record.title}</Text>
+      <Text style={styles.secondary}>{reason}</Text>
+      <Text style={styles.secondary}>
+        {scheduled ? 'Calendar entry' : 'Photo'}{association ? ' · ' + association : ''}
+      </Text>
+      <View style={styles.pathTags}>
+        <PathChip tone={scheduled || excluded ? 'neutral' : 'evidence'} dimmed={excluded}>
+          {excluded ? 'Excluded' : scheduled ? 'Scheduled' : 'Evidence'}
+        </PathChip>
         {labels.map((label) => (
-          <Badge key={label} tone={label === 'Possible evidence conflict' ? 'conflict' : 'warning'}>{label}</Badge>
+          <PathChip key={label} tone={label === 'Possible evidence conflict' ? 'conflict' : 'warning'}>{label}</PathChip>
         ))}
       </View>
-      {record.kind === 'photo' && record.image && <Image source={record.image} style={styles.thumbnail} />}
-      <ChevronRight size={20} color={colors.secondary} />
-    </Pressable>
+    </PathRow>
   );
 }
 
@@ -148,7 +205,14 @@ export const styles = StyleSheet.create({
   },
   button: { borderRadius: cardRadius },
   buttonContent: { minHeight: touchTarget },
-  node: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
+  pathRow: { flexDirection: 'row', gap: space.md, minHeight: touchTarget },
+  rail: { width: 26 },
+  connector: { position: 'absolute', top: 26, bottom: -space.sm, left: 12, width: 2 },
+  node: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
+  pathBody: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingBottom: space.sm },
+  pathTags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  pathChip: { borderWidth: 1, maxWidth: '100%', flexShrink: 1 },
+  dimmed: { color: colors.secondary },
   thumbnail: { width: 52, height: 52, borderRadius: space.sm },
   largeImage: { width: '100%', aspectRatio: 16 / 10, borderRadius: cardRadius },
 });

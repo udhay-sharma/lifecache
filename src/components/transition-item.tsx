@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
-import { Camera, Footprints } from 'lucide-react-native';
+import { Camera } from 'lucide-react-native';
 import { Text } from 'react-native';
 
-import { Badge, Screen, SourceCard, styles } from './lifecache-ui';
+import { Badge, PathChip, PathRow, Screen, SourceCard, styles } from './lifecache-ui';
 import { localClock } from '@/reconstruction/calendar-records';
 import { recordedClock } from '@/reconstruction/dates';
 import type { Transition } from '@/reconstruction/inference';
@@ -16,11 +16,13 @@ export function TransitionItem({ gap, sample, details = false }: {
   const bounds = gap.bounds?.map((instant, i) => sample
     ? recordedClock(gap.photos[i].capturedAt) : localClock(new Date(instant))).join('–');
   if (!details) return (
-    <SourceCard title={title} description={bounds ?? gap.reason} icon={Footprints}
+    <PathRow kind="inferred"
       onPress={() => router.push({ pathname: '/item-details', params: { gapId: gap.id, fromTimeline: 'true' } })}>
-      {inferred && <Badge tone="inferred">Inferred</Badge>}
-      {inferred && <Text style={styles.secondary}>{gap.reason}</Text>}
-    </SourceCard>
+      {bounds && <Text style={styles.secondary}>{bounds}</Text>}
+      {inferred && <Text style={styles.cardTitle}>{title}</Text>}
+      <Text style={styles.secondary}>{gap.reason}</Text>
+      <PathChip tone="inferred">{inferred ? 'Inferred' : title}</PathChip>
+    </PathRow>
   );
   return (
     <Screen>
