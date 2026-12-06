@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Keyframe, Easing } from 'react-native-reanimated';
 
+import { colors } from '@/theme';
 import classes from './animated-icon.module.css';
 const DURATION = 300;
 
@@ -62,7 +63,7 @@ export function AnimatedIcon() {
       </Animated.View>
 
       <Animated.View style={styles.background} entering={keyframe.duration(DURATION)}>
-        <div className={classes.expoLogoBackground} />
+        <div className={classes.expoLogoBackground} style={{ backgroundImage: `linear-gradient(180deg, ${colors.accent}, ${colors.accentSoft})` }} />
       </Animated.View>
 
       <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>

@@ -9,7 +9,7 @@ export default function RootLayout() {
   return (
     <PaperProvider theme={paperTheme}>
       <SessionProvider>
-        <StatusBar style="dark" />
+        <StatusBar style={paperTheme.dark ? "light" : "dark"} />
         <Stack
           screenOptions={{
             headerShadowVisible: false,
