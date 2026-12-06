@@ -4,16 +4,19 @@ import { Text, View } from 'react-native';
 import { Button, Card } from 'react-native-paper';
 
 import { Badge, Screen, styles } from '@/components/lifecache-ui';
+import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
 import { loadSampleDay, reconstructionCases } from '@/reconstruction/sample';
 import { verificationDay } from '@/reconstruction/verification-day';
 import { useSession } from '@/reconstruction/session';
+import { colors } from '@/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const start = useNewReconstruction();
   const { dispatch } = useSession();
 
   return (
-    <Screen home>
+    <Screen tab>
       <Text style={styles.heading}>LifeCache</Text>
       <View style={styles.heroGroup}>
         <Text accessibilityRole="header" style={styles.hero}>Reconstruct a day</Text>
@@ -24,10 +27,7 @@ export default function HomeScreen() {
         icon={({ size, color }) => <CalendarPlus size={size} color={color} />}
         style={styles.button}
         contentStyle={styles.buttonContent}
-        onPress={() => {
-          dispatch({ type: 'start', mode: 'personal' });
-          router.push('/new-reconstruction');
-        }}>
+        onPress={start}>
         New reconstruction
       </Button>
       <Card
@@ -39,7 +39,7 @@ export default function HomeScreen() {
           dispatch({ type: 'start', mode: 'sample', ...loadSampleDay() });
           router.navigate('/timeline');
         }}>
-        <Card.Title title="Try an example day" left={({ size }) => <Images size={size} />} />
+        <Card.Title title="Try an example day" left={({ size }) => <Images size={size} color={colors.accent} />} />
         <Card.Content style={styles.fill}>
           <Text style={styles.secondary}>See how photos and calendar entries can tell the story of a day.</Text>
           <Badge>Sample data</Badge>

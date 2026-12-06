@@ -10,10 +10,13 @@ import type { Conflict } from '@/reconstruction/conflicts';
 import type { SourceRecord } from '@/reconstruction/records';
 import { cardRadius, colors, fontSize, space, status, touchTarget } from '@/theme';
 
-export function Screen({ children, home = false, preservePosition = false }: { children: ReactNode; home?: boolean; preservePosition?: boolean }) {
+export const tabSlotHeight = 56;
+export const tabBarBorderWidth = 1;
+
+export function Screen({ children, tab = false, preservePosition = false }: { children: ReactNode; tab?: boolean; preservePosition?: boolean }) {
   return (
-    <SafeAreaView style={styles.screen} edges={home ? ['top', 'bottom'] : ['bottom']}>
-      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={styles.page}>{children}</ScrollView>
+    <SafeAreaView style={styles.screen} edges={tab ? ['top', 'bottom'] : ['bottom']}>
+      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage]}>{children}</ScrollView>
     </SafeAreaView>
   );
 }
@@ -169,6 +172,7 @@ export function TimelineRow({
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   page: { padding: space.xl, gap: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  tabPage: { paddingBottom: tabSlotHeight + tabBarBorderWidth + space.sm },
   hero: { fontSize: fontSize.hero, fontWeight: '500', color: colors.text },
   heading: { fontSize: fontSize.title, fontWeight: '500', color: colors.text },
   secondary: { fontSize: fontSize.secondary, color: colors.secondary, lineHeight: 21 },

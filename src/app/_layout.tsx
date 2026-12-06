@@ -18,12 +18,11 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: colors.background },
           }}
         >
-          <Stack.Screen name="index" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="new-reconstruction"
             options={{ title: "New reconstruction" }}
           />
-          <Stack.Screen name="timeline" options={{ title: "Timeline" }} />
           <Stack.Screen
             name="item-details"
             options={{

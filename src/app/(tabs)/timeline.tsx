@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Fragment, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { BackHandler, Platform, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
 import { TransitionItem } from '@/components/transition-item';
@@ -22,12 +22,28 @@ type BuildState =
       change?: SourceChange; changes: string[] };
 
 export default function TimelineScreen() {
-  const router = useRouter();
   const { example, started } = useLocalSearchParams<{ example?: string; started?: string }>();
+  return <TimelineContent key={started ?? example ?? 'day'} example={example} started={started} />;
+}
+
+function TimelineContent({ example, started }: { example?: string; started?: string }) {
+  const router = useRouter();
   const [layoutMs, setLayoutMs] = useState<number>();
   const { state, dispatch, getTimeline } = useSession();
   const { records, excludedIds, change } = state;
   const isSample = state.mode === 'sample';
+
+  useFocusEffect(useCallback(() => {
+    if (!isSample || Platform.OS !== 'android') return;
+
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      // Opening an example can leave Timeline without a previous route.
+      if (router.canGoBack()) return false;
+      router.navigate('/');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [isSample, router]));
   const [build, setBuild] = useState<BuildState>({ status: 'building' });
   const [attempt, setAttempt] = useState(0);
 
@@ -91,6 +107,8 @@ export default function TimelineScreen() {
 
   const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : example === 'timing' ? '100-photo example' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
+  const tabBarBadge = empty ? undefined : result?.flags.size || undefined;
+  const tabOptions = useMemo(() => ({ tabBarBadge }), [tabBarBadge]);
   const archived = new Map<string, SourceRecord>();
   const archivedByEvent = new Map<string, Timeline['events'][number]['photos']>();
   if (build.status === 'ready' && build.excluded.size) {
@@ -108,7 +126,9 @@ export default function TimelineScreen() {
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 
   return (
-    <Screen preservePosition>
+    <Screen tab preservePosition>
+      <Tabs.Screen options={tabOptions} />
+      <Text accessibilityRole="header" style={styles.heading}>Timeline</Text>
       {isSample && <Badge>Sample data</Badge>}
       <Text accessibilityRole="header" style={styles.hero}>
         {build.status === 'building' && !empty ? 'Building your timeline' : title}
@@ -116,7 +136,7 @@ export default function TimelineScreen() {
       {empty ? (
         <>
           <Banner>Add photos or calendar entries to build a timeline.</Banner>
-          <Button onPress={() => router.back()}>Back to sources</Button>
+          <Button onPress={() => router.push('/new-reconstruction')}>Build a timeline</Button>
         </>
       ) : build.status === 'building' ? (
         <View style={styles.cardTop} accessibilityLiveRegion="polite">
@@ -149,7 +169,7 @@ export default function TimelineScreen() {
           {!isSample && (noCalendar || !records.some((record) => record.kind === 'photo')) && (
             <View>
               <Banner>{noCalendar ? 'Only photos are available for this timeline.' : 'Only calendar entries are available for this timeline.'}</Banner>
-              <Button onPress={() => router.back()}>Back to sources</Button>
+              <Button onPress={() => router.dismissTo('/new-reconstruction')}>Back to sources</Button>
             </View>
           )}
           {result.events.map(({ event, photos }) => (
