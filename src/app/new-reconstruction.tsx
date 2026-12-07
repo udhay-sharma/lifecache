@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Camera, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
+import { useAppMotion } from '@/app-motion';
 import { useAppTheme } from '@/theme-context';
 
 import { PressableScale, ScaleOnPress } from '@/components/pressable-scale';
@@ -40,7 +41,10 @@ export default function NewReconstructionScreen() {
   const { colors } = useAppTheme();
   const sourceStyles = useSourceStyles();
   const styles = useStyles();
-  const { state, dispatch } = useSession();
+  const { draft } = useLocalSearchParams<{ draft?: string }>();
+  const editingDraft = draft === '1';
+  const { state, dispatch, publishDraft } = useSession(editingDraft);
+  const { beginTimelinePresentation } = useAppMotion();
   const router = useRouter();
   const [message, setMessage] = useState('');
   const [calendarStatus, setCalendarStatus] = useState<CalendarStatus>('idle');
@@ -60,7 +64,7 @@ export default function NewReconstructionScreen() {
   }, []);
 
   function openSource(recordId: string) {
-    router.push({ pathname: '/item-details', params: { recordId } });
+    router.push({ pathname: '/item-details', params: { recordId, draft } });
   }
 
   function selectDay(day: Date) {
@@ -266,6 +270,10 @@ export default function NewReconstructionScreen() {
                   return;
                 }
                 setMessage('');
+                if (editingDraft) {
+                  beginTimelinePresentation();
+                  publishDraft();
+                }
                 router.navigate('/timeline');
               }}>
               {displayLabel('Build timeline')}

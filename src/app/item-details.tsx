@@ -33,8 +33,11 @@ function SourceConfidence({ claim, explanation }: { claim: string; explanation: 
 
 export default function ItemDetailsScreen() {
   const styles = useStyles();
-  const { recordId, gapId, fromTimeline } = useLocalSearchParams<{ recordId?: string; gapId?: string; fromTimeline?: string }>();
-  const { state, dispatch, getTimeline } = useSession();
+  const { recordId, gapId, fromTimeline, draft } = useLocalSearchParams<{
+    recordId?: string; gapId?: string; fromTimeline?: string; draft?: string;
+  }>();
+  const editingDraft = draft === '1';
+  const { state, dispatch, getTimeline } = useSession(editingDraft);
   const router = useRouter();
   const excluded = recordId !== undefined && state.excludedIds.includes(recordId);
   const record = state.records.find(({ id }) => id === recordId);
@@ -98,7 +101,7 @@ export default function ItemDetailsScreen() {
         <PhotoOffset key={'offset:' + record.id} value={record.selectedOffset}
           onChange={(offset) => dispatch({ type: 'correctOffset', id: record.id, offset })} />
       )}
-      {!scheduled && state.mode === 'personal' && <PhotoPlaceDetails key={'place:' + record.id} photo={record} />}
+      {!scheduled && state.mode === 'personal' && <PhotoPlaceDetails key={'place:' + record.id} photo={record} draft={editingDraft} />}
       <Text accessibilityRole="header" style={styles.heading}>Why?</Text>
       <SourceConfidence claim={scheduled ? 'Scheduled time' : 'Capture time'} explanation={sourceConfidence} />
       {association && (

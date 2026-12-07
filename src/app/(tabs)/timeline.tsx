@@ -59,7 +59,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const focused = useIsFocused();
   const { reduceMotion, presentation, beginTimelinePresentation } = useAppMotion();
   const [layoutMs, setLayoutMs] = useState<number>();
-  const { state, dispatch, getTimeline } = useSession();
+  const { state, dispatch, getTimeline, startDraft } = useSession();
   const { records, excludedIds, change } = state;
   const isSample = state.mode === 'sample';
   const [guideExpanded, setGuideExpanded] = useState(false);
@@ -291,7 +291,14 @@ function TimelineContent({ example, started }: { example?: string; started?: str
       </Screen>
       {!building && (
         <PressableScale accessibilityRole="button" accessibilityLabel="New timeline"
-          onPress={startNewReconstruction}
+          onPress={() => {
+            if (!isSample) {
+              startNewReconstruction();
+              return;
+            }
+            startDraft();
+            router.push({ pathname: '/new-reconstruction', params: { draft: '1' } });
+          }}
           containerStyle={[floatingStyles.position, {
             bottom: insets.bottom + tabBarHeight + actionGap,
             right: insets.right + actionGap,

@@ -7,9 +7,9 @@ import { calendarVenueSuggestions, nearbyPlaces } from '@/reconstruction/places'
 import type { PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
 
-export function PhotoPlaceDetails({ photo }: { photo: PhotoRecord }) {
+export function PhotoPlaceDetails({ photo, draft = false }: { photo: PhotoRecord; draft?: boolean }) {
   const styles = useStyles();
-  const { state, dispatch } = useSession();
+  const { state, dispatch } = useSession(draft);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   if (!photo.coordinates) return null;
