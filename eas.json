@@ -12,6 +12,12 @@
       "distribution": "internal",
       "env": { "EXPO_PUBLIC_VERIFY_MVP": "1" }
     },
+    "submission": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "autoIncrement": true
     }

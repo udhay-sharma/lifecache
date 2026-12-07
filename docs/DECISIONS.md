@@ -44,6 +44,15 @@ The exported classifier matched 8 of 8 held-out synthetic labels, four of each c
 ## 2026-12-05 UI decisions (Phase 5)
 
 - Visual direction: "Bold" layout with the "Mocha" palette (brown accent, rose for flagged items). Mockups in docs/design/.
-- Light mode only for this release. Dark mode would require replacing the static colour tokens in src/theme.ts with a theme hook in every component, so it is deferred.
-- Navigation changes from a plain stack to a bottom tab bar: Home, raised "+" (New reconstruction), Timeline, Settings. New reconstruction and Item Details stay in the root stack, so the tab bar is hidden on them.
+- **Superseded on 7 Dec 2026.** Light mode only for this release. Dark mode would require replacing the static colour tokens in src/theme.ts with a theme hook in every component, so it is deferred.
+- **Superseded on 7 Dec 2026.** Navigation changes from a plain stack to a bottom tab bar: Home, raised "+" (New reconstruction), Timeline, Settings. New reconstruction and Item Details stay in the root stack, so the tab bar is hidden on them.
 - No new native libraries. All polish uses packages already installed (Reanimated, expo-haptics, expo-image, react-native-svg, Lucide, Paper).
+
+## 2026-12-07 UI decisions (Phase 5 release)
+
+Phase 5 supersedes the 5 Dec UI decisions for appearance, navigation and feedback.
+
+- **Appearance.** Mocha dark and Teal light shipped. Settings offers System, Light and Dark with live switching. The app defaults to System on each launch.
+- **Navigation.** The bottom bar has four flat, equal, labelled items — Home, New, Timeline and Settings. New opens New reconstruction in the root stack. Item Details also remains in the stack.
+- **Haptics.** Feedback is limited to a completed build, Exclude and Delete confirmations, Restore, and an appearance change.
+- **Settings.** Settings describes what LifeCache reads and offers Delete local data. Confirmation clears the session, drafts, place labels and app-owned previews. The phone’s original photos and calendar entries remain available.
