@@ -1,7 +1,8 @@
 import { Image } from 'expo-image';
 import { Calendar, ChevronRight, EyeOff, Image as ImageIcon, Route, TriangleAlert, type LucideIcon } from 'lucide-react-native';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/theme-context';
 
@@ -116,8 +117,38 @@ export function TimelineNode({ kind }: { kind: PathKind }) {
   );
 }
 
-export function PathRow({ kind, onPress, children, thumbnail }: {
-  kind: PathKind; onPress: () => void; children: ReactNode; thumbnail?: ReactNode;
+export function OutlineAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useStyles();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [styles.outlineAction, pressed && styles.pressed]}>
+      <Text style={[styles.cardTitle, styles.centerText]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function RowHighlight({ animate }: { animate: boolean }) {
+  const { status } = useAppTheme();
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (animate) opacity.set(withTiming(0, { duration: 1200, reduceMotion: ReduceMotion.Never }));
+    return () => cancelAnimation(opacity);
+  }, [animate, opacity]);
+
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const style = [StyleSheet.absoluteFill, {
+    backgroundColor: status.evidence.background, borderRadius: cardRadius,
+  }];
+
+  if (!animate) return <View pointerEvents="none" style={style} />;
+  return <Animated.View pointerEvents="none" style={[style, fade]} />;
+}
+
+type RowHighlightKind = 'exclude' | 'restore' | 'static';
+
+export function PathRow({ kind, onPress, children, thumbnail, highlight }: {
+  kind: PathKind; onPress: () => void; children: ReactNode; thumbnail?: ReactNode; highlight?: RowHighlightKind;
 }) {
   const styles = useStyles();
   const { status } = useAppTheme();
@@ -141,6 +172,7 @@ export function PathRow({ kind, onPress, children, thumbnail }: {
         backgroundColor: tone.background, borderColor: tone.node, borderWidth: 1,
         padding: space.md, borderRadius: cardRadius,
       }]}>
+        {highlight && <RowHighlight key={highlight} animate={highlight !== 'static'} />}
         <View style={styles.fill}>{children}</View>
         {thumbnail}
       </View>
@@ -154,6 +186,7 @@ export function TimelineRow({
   association,
   excluded,
   flags,
+  highlight,
   reason,
   onPress,
 }: {
@@ -162,6 +195,7 @@ export function TimelineRow({
   association?: string;
   excluded?: boolean;
   flags?: readonly Conflict[];
+  highlight?: RowHighlightKind;
   reason: string;
   onPress: () => void;
 }) {
@@ -180,7 +214,7 @@ export function TimelineRow({
   else if (labels.length) kind = 'warning';
 
   return (
-    <PathRow kind={kind} onPress={onPress} thumbnail={
+    <PathRow kind={kind} onPress={onPress} highlight={highlight} thumbnail={
       record.kind === 'photo' && record.image && <Image source={record.image} style={styles.thumbnail} />
     }>
       <Text style={styles.secondary}>{time}</Text>
@@ -223,6 +257,7 @@ const staticStyles = StyleSheet.create({
     fontWeight: '500',
   },
   button: { borderRadius: cardRadius },
+  centerText: { textAlign: 'center' },
   buttonContent: { minHeight: touchTarget },
   pathRow: { flexDirection: 'row', gap: space.md, minHeight: touchTarget },
   rail: { width: 26 },
@@ -252,6 +287,11 @@ export function useStyles() {
         borderColor: colors.border,
         borderWidth: 1,
         borderRadius: cardRadius,
+      },
+      outlineAction: {
+        borderColor: colors.border, borderWidth: 1, borderRadius: 999,
+        minHeight: touchTarget, justifyContent: 'center', alignItems: 'center',
+        paddingHorizontal: space.lg, paddingVertical: space.sm,
       },
       cardTitle: { fontSize: fontSize.body, fontWeight: '500', color: colors.text },
       banner: {

@@ -58,6 +58,18 @@ export default function HomeScreen() {
           <Text style={homeStyles.buttonLabel}>Try an example day</Text>
           <View style={homeStyles.chip}><Badge>Sample data</Badge></View>
         </Pressable>
+        <Pressable
+          style={({ pressed }) => [homeStyles.pill, homeStyles.outlined, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="More examples: conflicts, sample data"
+          onPress={() => {
+            dispatch({ type: 'start', mode: 'sample', day: loadSampleDay().day,
+              records: [...reconstructionCases.calendarOverlap, ...reconstructionCases.contradictoryPhotos, ...reconstructionCases.ambiguousGrouping] });
+            router.navigate({ pathname: '/timeline', params: { example: 'conflicts' } });
+          }}>
+          <Text style={homeStyles.buttonLabel}>More examples: conflicts</Text>
+          <View style={homeStyles.chip}><Badge>Sample data</Badge></View>
+        </Pressable>
       </View>
       {process.env.EXPO_PUBLIC_VERIFY_MVP === '1' && <Button onPress={() => {
         const records = verificationDay();
@@ -65,13 +77,6 @@ export default function HomeScreen() {
         dispatch({ type: 'start', mode: 'sample', day: loadSampleDay().day, records });
         router.navigate({ pathname: '/timeline', params: { example: 'timing', started: String(started) } });
       }}>Time a 100-photo example</Button>}
-      {((__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1') || process.env.EXPO_PUBLIC_VERIFY_MVP === '1') && (
-        <Button onPress={() => {
-          dispatch({ type: 'start', mode: 'sample', day: loadSampleDay().day,
-            records: [...reconstructionCases.calendarOverlap, ...reconstructionCases.contradictoryPhotos, ...reconstructionCases.ambiguousGrouping] });
-          router.navigate({ pathname: '/timeline', params: { example: 'conflicts' } });
-        }}>Try conflict examples</Button>
-      )}
       <View style={homeStyles.footer}>
         <Lock size={16} color={colors.secondary} accessible={false} />
         <Text style={[homeStyles.secondary, homeStyles.footerText]}>Nothing leaves this device</Text>
@@ -118,7 +123,7 @@ function useHomeStyles() {
       secondary: { color: colors.secondary, fontSize: fontSize.secondary },
       primary: { backgroundColor: colors.accent },
       primaryLabel: { color: colors.onAccent, textAlign: 'center' },
-      outlined: { borderWidth: 1, borderColor: colors.border, justifyContent: 'space-between', gap: space.sm },
+      outlined: { borderWidth: 1, borderColor: colors.border, flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
       buttonLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', flexShrink: 1 },
     }),
   }), [colors]);

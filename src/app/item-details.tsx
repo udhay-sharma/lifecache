@@ -2,13 +2,13 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CalendarDays, Camera } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { Text } from 'react-native';
-import { Button } from 'react-native-paper';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { displayLabel, displayTitle, plainReason } from '@/components/display-text';
 import { TransitionItem } from '@/components/transition-item';
 import { ConflictDetails } from '@/components/conflict-details';
-import { Badge, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
+import { Badge, OutlineAction, PathChip, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
+import { light, warning } from '@/haptics';
 import { PhotoOffset } from '@/components/photo-offset';
 import { PhotoPlaceDetails } from '@/components/photo-place-details';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
@@ -66,20 +66,16 @@ export default function ItemDetailsScreen() {
     : undefined;
 
   return (
-    <Screen>
+    <Screen fillHeight>
       {state.mode === 'sample' && <Badge>Sample data</Badge>}
-      <Text accessibilityRole="header" style={styles.hero}>{title}</Text>
-      <Badge tone={scheduled ? 'neutral' : 'evidence'}>{displayLabel(scheduled ? 'Scheduled' : 'Evidence')}</Badge>
-      {excluded && <Badge>{displayLabel('Excluded')}</Badge>}
-      {fromTimeline === 'true' && (
-        <Button mode="outlined" onPress={() => {
-          dispatch({ type: 'setExcluded', id: record.id, excluded: !excluded });
-          router.back();
-        }}>{excluded ? 'Restore' : 'Exclude from reconstruction'}</Button>
-      )}
+      <Text accessibilityRole="header" style={[styles.heading, detailStyles.title]}>{title}</Text>
+      <View style={styles.pathTags}>
+        <PathChip tone={scheduled ? 'neutral' : 'evidence'}>{displayLabel(scheduled ? 'Scheduled' : 'Evidence')}</PathChip>
+        {excluded && <PathChip dimmed>{displayLabel('Excluded')}</PathChip>}
+      </View>
       {flags && <ConflictDetails flags={flags} sample={state.mode === 'sample'} />}
       <SourceCard
-        title={scheduled ? 'Calendar entry' : 'Original photo'}
+        title={scheduled ? 'Calendar entry' : state.mode === 'sample' && !record.image ? 'Sample photo record' : 'Original photo'}
         description={time}
         icon={scheduled ? CalendarDays : Camera}>
         {scheduled && record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
@@ -121,6 +117,22 @@ export default function ItemDetailsScreen() {
           ))}
         </>
       )}
+      {fromTimeline === 'true' && (
+        <View style={detailStyles.bottomAction}>
+          <OutlineAction label={displayLabel(excluded ? (scheduled ? 'Restore calendar entry' : 'Restore photo') : 'Exclude from reconstruction')}
+            onPress={() => {
+              if (excluded) void light();
+              else void warning();
+              dispatch({ type: 'setExcluded', id: record.id, excluded: !excluded });
+              router.back();
+            }} />
+        </View>
+      )}
     </Screen>
   );
 }
+
+const detailStyles = StyleSheet.create({
+  title: { fontWeight: '600' },
+  bottomAction: { marginTop: 'auto' },
+});

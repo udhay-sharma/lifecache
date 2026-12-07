@@ -1,8 +1,10 @@
 import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Platform, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
+import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
+import { light } from '@/haptics';
 import { plainReason } from '@/components/display-text';
 import { TimelineGuide, TimelineSummary } from '@/components/timeline-intro';
 import { TransitionItem } from '@/components/transition-item';
@@ -19,6 +21,7 @@ import { sampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
 
 let hasOpenedTimeline = false;
+const rowTransition = LinearTransition.duration(250).reduceMotion(ReduceMotion.Never);
 
 type BuildState =
   | { status: 'building' | 'error' }
@@ -76,13 +79,34 @@ function TimelineContent({ example, started }: { example?: string; started?: str
     return () => cancelAnimationFrame(frame);
   }, [records, excludedIds, change, getTimeline, attempt]);
 
+  const initialReduceMotion = useReducedMotion();
+  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
+  useEffect(() => {
+    let needsInitialPreference = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      needsInitialPreference = false;
+      setReduceMotion(enabled);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (needsInitialPreference) setReduceMotion(enabled);
+    }).catch(() => {});
+    return () => {
+      needsInitialPreference = false;
+      subscription?.remove();
+    };
+  }, []);
+
+  const completedChange = build.status === 'ready' ? build.change : undefined;
+  const layout = completedChange && !reduceMotion ? rowTransition : undefined;
   const result = build.status === 'ready' ? build.result : undefined;
   const confidenceByRecord = result ? explainGrouping(result) : undefined;
 
   const gapsAfter = new Map([...(result?.gaps.values() ?? [])].map((gap) => [gap.photos[0]?.id ?? gap.eventId, gap]));
   function gapAfter(recordId: string) {
     const gap = gapsAfter.get(recordId);
-    return gap ? <TransitionItem gap={gap} sample={isSample} /> : null;
+    return gap ? (
+      <Animated.View layout={layout}><TransitionItem gap={gap} sample={isSample} /></Animated.View>
+    ) : null;
   }
 
   function openSource(recordId: string) {
@@ -98,10 +122,13 @@ function TimelineContent({ example, started }: { example?: string; started?: str
         ? localClock(new Date(alignedTime))
         : recordedClock(record.capturedAt);
     const excluded = build.status === 'ready' && build.excluded.has(record.id);
+    const changed = completedChange?.id === record.id;
+    const highlight = changed ? reduceMotion ? 'static' : excluded ? 'exclude' : 'restore' : undefined;
     return (
-      <View key={record.id} style={styles.timelineSection}>
+      <Animated.View key={record.id} layout={layout} style={styles.timelineSection}>
         <TimelineRow
           excluded={excluded}
+          highlight={highlight}
           record={record}
           time={time}
           association={association}
@@ -109,11 +136,15 @@ function TimelineContent({ example, started }: { example?: string; started?: str
           reason={excluded ? 'Available to inspect and restore.' : (confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
           onPress={() => openSource(record.id)}
         />
-        {build.status === 'ready' && build.change?.id === record.id && (
-          <ReconstructionChange record={record} excluded={excluded} changes={build.changes} records={records}
-            onRestore={() => dispatch({ type: 'setExcluded', id: record.id, excluded: false })} />
+        {build.status === 'ready' && changed && (
+          <ReconstructionChange key={excluded ? 'excluded' : 'restored'} record={record} excluded={excluded}
+            excludedCount={excludedCounts[record.kind]} changes={build.changes} records={records}
+            reduceMotion={reduceMotion} onRestore={() => {
+              void light();
+              dispatch({ type: 'setExcluded', id: record.id, excluded: false });
+            }} />
         )}
-      </View>
+      </Animated.View>
     );
   }
 
@@ -124,12 +155,14 @@ function TimelineContent({ example, started }: { example?: string; started?: str
     + result.unassigned.length + result.uncertain.filter(({ record }) => record.kind === 'photo').length : 0;
   const guessCount = result ? [...result.gaps.values()].filter((gap) => gap.label === 'Inferred').length : 0;
   const tabOptions = useMemo(() => ({ tabBarBadge }), [tabBarBadge]);
+  const excludedCounts = { photo: 0, calendar: 0 };
   const archived = new Map<string, SourceRecord>();
   const archivedByEvent = new Map<string, Timeline['events'][number]['photos']>();
   if (build.status === 'ready' && build.excluded.size) {
     for (const record of records) {
       if (build.excluded.has(record.id)) archived.set(record.id, record);
     }
+    for (const record of archived.values()) excludedCounts[record.kind] += 1;
     const activeEvents = new Set(build.result.events.map(({ event }) => event.id));
     for (const { event, photos } of build.baseline.events) {
       if (!activeEvents.has(event.id)) continue;
@@ -192,7 +225,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
             </View>
           )}
           {result.events.map(({ event, photos }) => (
-            <View key={event.id} style={styles.timelineSection}>
+            <Animated.View key={event.id} layout={layout} style={styles.timelineSection}>
               {renderRow(event)}
               {gapAfter(event.id)}
               {[...photos, ...(archivedByEvent.get(event.id) ?? [])]
@@ -204,28 +237,28 @@ function TimelineContent({ example, started }: { example?: string; started?: str
                     {gapAfter(photo.record.id)}
                   </Fragment>
                 ))}
-            </View>
+            </Animated.View>
           ))}
           {archived.size > 0 && (
-            <View style={styles.timelineSection}>
+            <Animated.View layout={layout} style={styles.timelineSection}>
               <Text accessibilityRole="header" style={styles.heading}>Excluded sources</Text>
               {[...archived.values()].map((record) => renderRow(record))}
-            </View>
+            </Animated.View>
           )}
           {result.allDay.length > 0 && (
-            <View style={styles.timelineSection}>
+            <Animated.View layout={layout} style={styles.timelineSection}>
               <Text accessibilityRole="header" style={styles.heading}>All-day plans</Text>
               {result.allDay.map((event) => renderRow(event))}
-            </View>
+            </Animated.View>
           )}
           {result.unassigned.length > 0 && (
-            <View style={styles.timelineSection}>
+            <Animated.View layout={layout} style={styles.timelineSection}>
               <Text accessibilityRole="header" style={styles.heading}>Unassigned</Text>
               {result.unassigned.map((photo) => renderRow(photo.record, photoNote(photo), photo.time.milliseconds))}
-            </View>
+            </Animated.View>
           )}
           {result.uncertain.length > 0 && (
-            <View style={styles.timelineSection}>
+            <Animated.View layout={layout} style={styles.timelineSection}>
               <Text accessibilityRole="header" style={styles.heading}>Uncertain</Text>
               {result.uncertain.map(({ record, photo, candidates }) => renderRow(
                 record,
@@ -234,7 +267,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
                   : 'Time unavailable'),
                 photo?.time.milliseconds,
               ))}
-            </View>
+            </Animated.View>
           )}
         </>
       )}
