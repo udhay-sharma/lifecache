@@ -7,6 +7,8 @@ import { useAppTheme } from '@/theme-context';
 
 import Svg, { Circle, Line } from 'react-native-svg';
 
+import { displayLabel, displayTitle, plainReason } from './display-text';
+
 import type { Conflict } from '@/reconstruction/conflicts';
 import type { SourceRecord } from '@/reconstruction/records';
 import { cardRadius, fontSize, space, touchTarget, type StatusTone } from '@/theme';
@@ -93,9 +95,7 @@ export function PathChip({ children, tone = 'neutral', dimmed = false }: {
   );
 }
 
-export function PathRow({ kind, onPress, children, thumbnail }: {
-  kind: PathKind; onPress: () => void; children: ReactNode; thumbnail?: ReactNode;
-}) {
+export function TimelineNode({ kind }: { kind: PathKind }) {
   const styles = useStyles();
   const { colors, status } = useAppTheme();
   const Icon = pathIcons[kind];
@@ -104,6 +104,26 @@ export function PathRow({ kind, onPress, children, thumbnail }: {
   const solid = flagged || kind === 'evidence';
   const dashed = kind === 'inferred' || kind === 'excluded';
   const iconColor = solid ? (flagged ? tone.background : colors.onAccent) : tone.foreground;
+
+  return (
+    <View style={styles.node}>
+      <Svg width={26} height={26} style={StyleSheet.absoluteFill} accessible={false}>
+        <Circle cx={13} cy={13} r={12} stroke={tone.node} strokeWidth={1.5}
+          fill={solid ? tone.node : colors.background} strokeDasharray={dashed ? '4 3' : undefined} />
+      </Svg>
+      <Icon size={15} color={iconColor} accessible={false} />
+    </View>
+  );
+}
+
+export function PathRow({ kind, onPress, children, thumbnail }: {
+  kind: PathKind; onPress: () => void; children: ReactNode; thumbnail?: ReactNode;
+}) {
+  const styles = useStyles();
+  const { status } = useAppTheme();
+  const tone = status[kind === 'excluded' || kind === 'scheduled' ? 'neutral' : kind];
+  const flagged = kind === 'warning' || kind === 'conflict';
+  const dashed = kind === 'inferred' || kind === 'excluded';
 
   return (
     <Pressable accessibilityRole="button" onPress={onPress}
@@ -115,13 +135,7 @@ export function PathRow({ kind, onPress, children, thumbnail }: {
               strokeWidth={1} strokeDasharray={dashed ? '3 4' : undefined} />
           </Svg>
         </View>
-        <View style={styles.node}>
-          <Svg width={26} height={26} style={StyleSheet.absoluteFill} accessible={false}>
-            <Circle cx={13} cy={13} r={12} stroke={tone.node} strokeWidth={1.5}
-              fill={solid ? tone.node : colors.background} strokeDasharray={dashed ? '4 3' : undefined} />
-          </Svg>
-          <Icon size={15} color={iconColor} accessible={false} />
-        </View>
+        <TimelineNode kind={kind} />
       </View>
       <View style={[styles.pathBody, flagged && {
         backgroundColor: tone.background, borderColor: tone.node, borderWidth: 1,
@@ -154,6 +168,12 @@ export function TimelineRow({
   const styles = useStyles();
   const scheduled = record.kind === 'calendar';
   const labels = [...new Set(flags?.map((flag) => flag.label))];
+  const counterparts = new Map<string, string>();
+  for (const flag of flags ?? []) {
+    for (const source of flag.sources) {
+      if (source.id !== record.id) counterparts.set(source.id, displayTitle(source));
+    }
+  }
   let kind: PathKind = scheduled ? 'scheduled' : 'evidence';
   if (excluded) kind = 'excluded';
   else if (labels.includes('Possible evidence conflict')) kind = 'conflict';
@@ -164,19 +184,22 @@ export function TimelineRow({
       record.kind === 'photo' && record.image && <Image source={record.image} style={styles.thumbnail} />
     }>
       <Text style={styles.secondary}>{time}</Text>
-      <Text style={[styles.cardTitle, excluded && styles.dimmed]}>{record.title}</Text>
-      <Text style={styles.secondary}>{reason}</Text>
+      <Text style={[styles.cardTitle, excluded && styles.dimmed]}>{displayTitle(record)}</Text>
+      <Text style={styles.secondary}>{plainReason(reason)}</Text>
       <Text style={styles.secondary}>
         {scheduled ? 'Calendar entry' : 'Photo'}{association ? ' · ' + association : ''}
       </Text>
       <View style={styles.pathTags}>
         <PathChip tone={scheduled || excluded ? 'neutral' : 'evidence'} dimmed={excluded}>
-          {excluded ? 'Excluded' : scheduled ? 'Scheduled' : 'Evidence'}
+          {displayLabel(excluded ? 'Excluded' : scheduled ? 'Scheduled' : 'Evidence')}
         </PathChip>
         {labels.map((label) => (
-          <PathChip key={label} tone={label === 'Possible evidence conflict' ? 'conflict' : 'warning'}>{label}</PathChip>
+          <PathChip key={label} tone={label === 'Possible evidence conflict' ? 'conflict' : 'warning'}>{displayLabel(label)}</PathChip>
         ))}
       </View>
+      {counterparts.size > 0 && (
+        <Text style={styles.secondary}>Conflicts with: {[...counterparts.values()].join(', ')}</Text>
+      )}
     </PathRow>
   );
 }

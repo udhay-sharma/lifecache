@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { useAppTheme } from '@/theme-context';
 
+import { photoTimeTitle, plainReason } from '@/components/display-text';
 import { DayPicker } from '@/components/day-picker';
 import { GroupingPreview } from '@/components/grouping-preview';
 import { Banner, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
@@ -13,7 +14,6 @@ import { LibraryPhotoPicker } from '@/components/library-photo-picker';
 import { PhotoSourceComparison } from '@/components/photo-source-comparison';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import { readCalendar } from '@/reconstruction/calendar-source';
-import { resolvePhotoPlace } from '@/reconstruction/places';
 import { pickPhotos } from '@/reconstruction/photo-source';
 import type { CalendarRecord, PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
@@ -183,29 +183,22 @@ export default function NewReconstructionScreen() {
         {photoRecords.length > 0 && (
           <View style={styles.card}>
             {photoRecords.map((record) => {
-              const place = resolvePhotoPlace(record, state.places);
+              const title = photoTimeTitle(record);
               return (
                 <Pressable
                   key={record.id}
                   accessibilityRole="button"
-                  accessibilityLabel={'Open ' + record.title}
+                  accessibilityLabel={'Open ' + title}
                   onPress={() => openSource(record.id)}
-                  style={[calendarStyles.entry, styles.cardTop]}>
+                  style={[calendarStyles.entry, styles.cardTop, styles.buttonContent]}>
                   {record.image && (
-                    <Image source={record.image} style={styles.thumbnail} accessibilityLabel={record.title} />
+                    <Image source={record.image} style={styles.thumbnail} accessibilityLabel={title} />
                   )}
                   <View style={styles.fill}>
-                    <Text style={styles.cardTitle}>{record.title}</Text>
+                    <Text style={styles.cardTitle}>{title}</Text>
+                    <Text style={styles.secondary}>{record.coordinates ? 'Location found' : 'No location'}</Text>
                     <Text style={styles.secondary}>
-                      {record.capturedAt ? 'Captured ' + record.capturedAt.slice(0, 10) + ' · ' + record.capturedAt.slice(11, 16) : 'Capture time unavailable'}
-                    </Text>
-                    <Text style={styles.secondary}>
-                      {record.sourceOffset ? 'Time zone offset ' + record.sourceOffset : 'Time zone offset unavailable'}
-                    </Text>
-                    <Text style={styles.secondary}>
-                      {place?.name ?? (record.coordinates
-                        ? 'GPS ' + record.coordinates.latitude.toFixed(5) + ', ' + record.coordinates.longitude.toFixed(5)
-                        : 'GPS unavailable')}
+                      {record.sourceOffset ? 'Recorded time zone: UTC' + record.sourceOffset : plainReason('Time zone offset unavailable')}
                     </Text>
                   </View>
                   <ChevronRight size={20} color={colors.secondary} />

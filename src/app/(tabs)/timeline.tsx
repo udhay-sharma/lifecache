@@ -3,6 +3,8 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Platform, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 
+import { plainReason } from '@/components/display-text';
+import { TimelineGuide, TimelineSummary } from '@/components/timeline-intro';
 import { TransitionItem } from '@/components/transition-item';
 import { ReconstructionChange } from '@/components/reconstruction-change';
 import { Badge, Banner, Screen, TimelineRow, useStyles } from '@/components/lifecache-ui';
@@ -15,6 +17,8 @@ import type { SourceRecord } from '@/reconstruction/records';
 import { modelLoadMs } from '@/reconstruction/transition-model';
 import { sampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
+
+let hasOpenedTimeline = false;
 
 type BuildState =
   | { status: 'building' | 'error' }
@@ -34,6 +38,12 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const { state, dispatch, getTimeline } = useSession();
   const { records, excludedIds, change } = state;
   const isSample = state.mode === 'sample';
+  const [guideExpanded, setGuideExpanded] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    setGuideExpanded(!hasOpenedTimeline);
+    hasOpenedTimeline = true;
+  }, []));
 
   useFocusEffect(useCallback(() => {
     if (!isSample || Platform.OS !== 'android') return;
@@ -100,7 +110,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
           onPress={() => openSource(record.id)}
         />
         {build.status === 'ready' && build.change?.id === record.id && (
-          <ReconstructionChange record={record} excluded={excluded} changes={build.changes}
+          <ReconstructionChange record={record} excluded={excluded} changes={build.changes} records={records}
             onRestore={() => dispatch({ type: 'setExcluded', id: record.id, excluded: false })} />
         )}
       </View>
@@ -110,6 +120,9 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : example === 'timing' ? '100-photo example' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
   const tabBarBadge = empty ? undefined : result?.flags.size || undefined;
+  const photoCount = result ? result.events.reduce((count, event) => count + event.photos.length, 0)
+    + result.unassigned.length + result.uncertain.filter(({ record }) => record.kind === 'photo').length : 0;
+  const guessCount = result ? [...result.gaps.values()].filter((gap) => gap.label === 'Inferred').length : 0;
   const tabOptions = useMemo(() => ({ tabBarBadge }), [tabBarBadge]);
   const archived = new Map<string, SourceRecord>();
   const archivedByEvent = new Map<string, Timeline['events'][number]['photos']>();
@@ -135,6 +148,10 @@ function TimelineContent({ example, started }: { example?: string; started?: str
       <Text accessibilityRole="header" style={styles.hero}>
         {build.status === 'building' && !empty ? 'Building your timeline' : title}
       </Text>
+      {!empty && build.status === 'ready' && (
+        <TimelineSummary photos={photoCount} guesses={guessCount} conflicts={tabBarBadge ?? 0} />
+      )}
+      <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />
       {empty ? (
         <>
           <Banner>Add photos or calendar entries to build a timeline.</Banner>
@@ -234,5 +251,5 @@ function photoNote(
   if (photo?.time.status === 'assumed') notes.push('Assumed time zone');
   if (photo?.time.status === 'corrected') notes.push('Selected time zone');
   if (photo?.possibleDuplicateOf) notes.push('Possible duplicate');
-  return notes.join(' · ');
+  return notes.map(plainReason).join(' · ');
 }

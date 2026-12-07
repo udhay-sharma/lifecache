@@ -27,15 +27,11 @@ export function PhotoPlaceDetails({ photo }: { photo: PhotoRecord }) {
   return (
     <View style={styles.card}>
       <Text style={styles.heading}>Place</Text>
-      {place ? (
+      {place && (
         <>
           <Text style={styles.cardTitle}>{place.name}</Text>
           <Text style={styles.secondary}>Confirmed names: {place.aliases.join(', ')}</Text>
         </>
-      ) : (
-        <Text style={styles.secondary}>
-          Location recorded: {photo.coordinates.latitude.toFixed(5)}, {photo.coordinates.longitude.toFixed(5)}
-        </Text>
       )}
       {matches.length > 1 ? (
         <Text style={styles.secondary}>More than one confirmed place is nearby. The place is unresolved.</Text>

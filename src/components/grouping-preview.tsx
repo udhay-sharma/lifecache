@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 
+import { displayTitle, plainReason } from '@/components/display-text';
 import { useStyles } from '@/components/lifecache-ui';
 import { groupRecords } from '@/reconstruction/grouping';
 import type { ConfirmedPlace } from '@/reconstruction/places';
@@ -9,8 +10,8 @@ import type { SourceRecord } from '@/reconstruction/records';
 import { reconstructionCases, sampleDay } from '@/reconstruction/sample';
 
 function timeNote(photo: { time: { status: string }; possibleDuplicateOf?: string } | undefined) {
-  return (photo?.time.status === 'assumed' ? ' · Assumed time zone' : '')
-    + (photo?.possibleDuplicateOf ? ' · Possible duplicate' : '');
+  return (photo?.time.status === 'assumed' ? ' · ' + plainReason('Assumed time zone') : '')
+    + (photo?.possibleDuplicateOf ? ' · ' + plainReason('Possible duplicate') : '');
 }
 
 export function GroupingPreview({ records, places }: {
@@ -42,7 +43,7 @@ export function GroupingPreview({ records, places }: {
               <Text style={styles.cardTitle}>{event.title}</Text>
               {photos.map(({ photo, match }) => (
                 <Text key={photo.record.id} style={styles.secondary}>
-                  {photo.record.title} · {match === 'place' ? 'Place match' : 'Tentative match'}{timeNote(photo)}
+                  {displayTitle(photo.record)} · {plainReason(match === 'place' ? 'Place match' : 'Tentative match')}{timeNote(photo)}
                 </Text>
               ))}
               {photos.length === 0 && <Text style={styles.secondary}>No matched photos</Text>}
@@ -53,13 +54,13 @@ export function GroupingPreview({ records, places }: {
           ))}
           {result.uncertain.map(({ record, photo, candidates }) => (
             <Text key={record.id} style={styles.secondary}>
-              {record.title} · Uncertain · {candidates.length
+              {displayTitle(record)} · Uncertain · {candidates.length
                 ? candidates.map((event) => event.title).join(' / ')
-                : 'Time unavailable'}{timeNote(photo)}
+                : plainReason('Time unavailable')}{timeNote(photo)}
             </Text>
           ))}
           {result.unassigned.map((photo) => (
-            <Text key={photo.record.id} style={styles.secondary}>{photo.record.title} · Unassigned{timeNote(photo)}</Text>
+            <Text key={photo.record.id} style={styles.secondary}>{displayTitle(photo.record)} · Unassigned{timeNote(photo)}</Text>
           ))}
         </View>
       )}

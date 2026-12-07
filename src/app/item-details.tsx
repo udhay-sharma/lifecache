@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { Text } from 'react-native';
 import { Button } from 'react-native-paper';
 
+import { displayLabel, displayTitle, plainReason } from '@/components/display-text';
 import { TransitionItem } from '@/components/transition-item';
 import { ConflictDetails } from '@/components/conflict-details';
 import { Badge, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
@@ -25,7 +26,7 @@ function SourceConfidence({ claim, explanation }: { claim: string; explanation: 
     <>
       <Text style={styles.cardTitle}>{claim}</Text>
       <Badge tone={level === 'Low' ? 'warning' : 'neutral'}>{level + ' confidence'}</Badge>
-      <Text style={styles.secondary}>{reason}</Text>
+      <Text style={styles.secondary}>{plainReason(reason)}</Text>
     </>
   );
 }
@@ -52,6 +53,7 @@ export default function ItemDetailsScreen() {
     return <Screen><Text style={styles.secondary}>This source is unavailable.</Text></Screen>;
   }
 
+  const title = displayTitle(record);
   const scheduled = record.kind === 'calendar';
   const sourceConfidence = explainRecord(record);
   const linkedEntries = state.records.filter((entry): entry is CalendarRecord =>
@@ -66,9 +68,9 @@ export default function ItemDetailsScreen() {
   return (
     <Screen>
       {state.mode === 'sample' && <Badge>Sample data</Badge>}
-      <Text accessibilityRole="header" style={styles.hero}>{record.title}</Text>
-      <Badge tone={scheduled ? 'neutral' : 'evidence'}>{scheduled ? 'Scheduled' : 'Evidence'}</Badge>
-      {excluded && <Badge>Excluded</Badge>}
+      <Text accessibilityRole="header" style={styles.hero}>{title}</Text>
+      <Badge tone={scheduled ? 'neutral' : 'evidence'}>{displayLabel(scheduled ? 'Scheduled' : 'Evidence')}</Badge>
+      {excluded && <Badge>{displayLabel('Excluded')}</Badge>}
       {fromTimeline === 'true' && (
         <Button mode="outlined" onPress={() => {
           dispatch({ type: 'setExcluded', id: record.id, excluded: !excluded });
@@ -83,11 +85,17 @@ export default function ItemDetailsScreen() {
         {scheduled && record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
         {calendarPlace && <Text style={styles.secondary}>Confirmed place: {calendarPlace.name}</Text>}
         {!scheduled && alignPhotoTime(record).status === 'assumed' && (
-          <Text style={styles.secondary}>Assumed time zone for timeline alignment</Text>
+          <Text style={styles.secondary}>{plainReason('Assumed time zone')}</Text>
+        )}
+        {!scheduled && title !== record.title && <Text style={styles.secondary}>File name: {record.title}</Text>}
+        {!scheduled && record.coordinates && (
+          <Text style={styles.secondary}>
+            Location recorded: {record.coordinates.latitude.toFixed(5)}, {record.coordinates.longitude.toFixed(5)}
+          </Text>
         )}
         {!scheduled && record.placeName && <Text style={styles.secondary}>{record.placeName}</Text>}
         {!scheduled && record.image && (
-          <Image source={record.image} style={styles.largeImage} accessibilityLabel={record.title} />
+          <Image source={record.image} style={styles.largeImage} accessibilityLabel={title} />
         )}
       </SourceCard>
       {!scheduled && state.mode === 'personal' && ['assumed', 'corrected'].includes(alignPhotoTime(record).status) && (
@@ -99,7 +107,7 @@ export default function ItemDetailsScreen() {
       <SourceConfidence claim={scheduled ? 'Scheduled time' : 'Capture time'} explanation={sourceConfidence} />
       {association && (
         <>
-          <SourceConfidence claim="Event association" explanation={association} />
+          <SourceConfidence claim="Calendar match" explanation={association} />
           {linkedEntries.map((entry) => (
             <SourceCard
               key={entry.id}
