@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 
-import { styles } from '@/components/lifecache-ui';
+import { useStyles } from '@/components/lifecache-ui';
 import { calendarVenueSuggestions, nearbyPlaces } from '@/reconstruction/places';
 import type { PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
 
 export function PhotoPlaceDetails({ photo }: { photo: PhotoRecord }) {
+  const styles = useStyles();
   const { state, dispatch } = useSession();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');

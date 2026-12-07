@@ -3,11 +3,12 @@ import { useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 
-import { Banner, styles } from '@/components/lifecache-ui';
+import { Banner, useStyles } from '@/components/lifecache-ui';
 import { listLibraryPhotos, pickPhotos, readLibraryPhoto, type LibraryPhoto } from '@/reconstruction/photo-source';
 import type { PhotoRecord } from '@/reconstruction/records';
 
 function PhotoReading({ title, record }: { title: string; record: PhotoRecord }) {
+  const styles = useStyles();
   const gps = record.coordinates;
   return (
     <View style={[styles.card, styles.cardTop]}>
@@ -32,6 +33,7 @@ function PhotoReading({ title, record }: { title: string; record: PhotoRecord })
 }
 
 export function PhotoSourceComparison({ day }: { day: Date }) {
+  const styles = useStyles();
   const [expanded, setExpanded] = useState(false);
   const [pickerPhoto, setPickerPhoto] = useState<PhotoRecord>();
   const [libraryPhoto, setLibraryPhoto] = useState<PhotoRecord>();

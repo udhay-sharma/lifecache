@@ -1,17 +1,22 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Lock, Route } from 'lucide-react-native';
+import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
+import { useAppTheme } from '@/theme-context';
 
-import { Badge, Screen, styles } from '@/components/lifecache-ui';
+import { Badge, Screen, useStyles } from '@/components/lifecache-ui';
 import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
 import { loadSampleDay, reconstructionCases } from '@/reconstruction/sample';
 import { verificationDay } from '@/reconstruction/verification-day';
 import { useSession } from '@/reconstruction/session';
-import { colors, fontSize, space } from '@/theme';
+import { fontSize, space } from '@/theme';
 
 export default function HomeScreen() {
+  const { colors } = useAppTheme();
+  const homeStyles = useHomeStyles();
+  const styles = useStyles();
   const router = useRouter();
   const start = useNewReconstruction();
   const { dispatch } = useSession();
@@ -75,33 +80,17 @@ export default function HomeScreen() {
   );
 }
 
-const homeStyles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  mark: {
-    width: 30, height: 30, borderRadius: space.sm, backgroundColor: colors.accent,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  wordmarkText: { color: colors.text, fontSize: fontSize.title, fontWeight: '600', flexShrink: 1 },
   collage: { height: 130 },
-  tile: {
-    position: 'absolute', width: '53%', height: 104, borderRadius: 16,
-    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-  },
   stationTile: { top: 14, left: '2%', transform: [{ rotate: '-5deg' }] },
   marketTile: { top: 8, right: '2%', transform: [{ rotate: '4deg' }] },
   intro: { gap: space.sm },
-  headline: { color: colors.text, fontSize: 34, lineHeight: 38, fontWeight: '600' },
-  accent: { color: colors.accent },
-  secondary: { color: colors.secondary, fontSize: fontSize.secondary },
   actions: { gap: space.sm },
   pill: {
     minHeight: 52, borderRadius: 999, paddingVertical: space.md, paddingHorizontal: space.lg,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
   },
-  primary: { backgroundColor: colors.accent },
-  primaryLabel: { color: colors.onAccent, textAlign: 'center' },
-  outlined: { borderWidth: 1, borderColor: colors.border, justifyContent: 'space-between', gap: space.sm },
-  buttonLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', flexShrink: 1 },
   chip: { maxWidth: '45%', flexShrink: 1 },
   footer: {
     marginTop: 'auto', paddingTop: space.sm, flexDirection: 'row', alignItems: 'center',
@@ -109,3 +98,28 @@ const homeStyles = StyleSheet.create({
   },
   footerText: { flexShrink: 1 },
 });
+
+function useHomeStyles() {
+  const { colors } = useAppTheme();
+  return useMemo(() => ({
+    ...staticStyles,
+    ...StyleSheet.create({
+      mark: {
+        width: 30, height: 30, borderRadius: space.sm, backgroundColor: colors.accent,
+        alignItems: 'center', justifyContent: 'center',
+      },
+      wordmarkText: { color: colors.text, fontSize: fontSize.title, fontWeight: '600', flexShrink: 1 },
+      tile: {
+        position: 'absolute', width: '53%', height: 104, borderRadius: 16,
+        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+      },
+      headline: { color: colors.text, fontSize: 34, lineHeight: 38, fontWeight: '600' },
+      accent: { color: colors.accent },
+      secondary: { color: colors.secondary, fontSize: fontSize.secondary },
+      primary: { backgroundColor: colors.accent },
+      primaryLabel: { color: colors.onAccent, textAlign: 'center' },
+      outlined: { borderWidth: 1, borderColor: colors.border, justifyContent: 'space-between', gap: space.sm },
+      buttonLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', flexShrink: 1 },
+    }),
+  }), [colors]);
+}

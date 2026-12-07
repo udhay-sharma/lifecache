@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 
-import { styles } from '@/components/lifecache-ui';
+import { useStyles } from '@/components/lifecache-ui';
 import { groupRecords } from '@/reconstruction/grouping';
 import type { ConfirmedPlace } from '@/reconstruction/places';
 import type { SourceRecord } from '@/reconstruction/records';
@@ -17,6 +17,7 @@ export function GroupingPreview({ records, places }: {
   records: readonly SourceRecord[];
   places: readonly ConfirmedPlace[];
 }) {
+  const styles = useStyles();
   const [selection, setSelection] = useState<'imports' | 'sample' | 'overlap'>();
   const result = selection ? groupRecords(
     selection === 'sample' ? sampleDay.records

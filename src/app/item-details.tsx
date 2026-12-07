@@ -7,7 +7,7 @@ import { Button } from 'react-native-paper';
 
 import { TransitionItem } from '@/components/transition-item';
 import { ConflictDetails } from '@/components/conflict-details';
-import { Badge, Screen, SourceCard, styles } from '@/components/lifecache-ui';
+import { Badge, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
 import { PhotoOffset } from '@/components/photo-offset';
 import { PhotoPlaceDetails } from '@/components/photo-place-details';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
@@ -19,6 +19,7 @@ import type { CalendarRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
 
 function SourceConfidence({ claim, explanation }: { claim: string; explanation: ClaimConfidence }) {
+  const styles = useStyles();
   const { level, reason } = explanation;
   return (
     <>
@@ -30,6 +31,7 @@ function SourceConfidence({ claim, explanation }: { claim: string; explanation: 
 }
 
 export default function ItemDetailsScreen() {
+  const styles = useStyles();
   const { recordId, gapId, fromTimeline } = useLocalSearchParams<{ recordId?: string; gapId?: string; fromTimeline?: string }>();
   const { state, dispatch, getTimeline } = useSession();
   const router = useRouter();

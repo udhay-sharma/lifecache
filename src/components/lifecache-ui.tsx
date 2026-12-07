@@ -1,19 +1,21 @@
 import { Image } from 'expo-image';
 import { Calendar, ChevronRight, EyeOff, Image as ImageIcon, Route, TriangleAlert, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAppTheme } from '@/theme-context';
 
 import Svg, { Circle, Line } from 'react-native-svg';
 
 import type { Conflict } from '@/reconstruction/conflicts';
 import type { SourceRecord } from '@/reconstruction/records';
-import { cardRadius, colors, fontSize, space, status, touchTarget } from '@/theme';
+import { cardRadius, fontSize, space, touchTarget, type StatusTone } from '@/theme';
 
 export const tabSlotHeight = 56;
 export const tabBarBorderWidth = 1;
 
 export function Screen({ children, tab = false, fillHeight = false, preservePosition = false }: { children: ReactNode; tab?: boolean; fillHeight?: boolean; preservePosition?: boolean }) {
+  const styles = useStyles();
   return (
     <SafeAreaView style={styles.screen} edges={tab ? ['top', 'bottom'] : ['bottom']}>
       <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage, fillHeight && styles.fillHeight]}>{children}</ScrollView>
@@ -21,7 +23,9 @@ export function Screen({ children, tab = false, fillHeight = false, preservePosi
   );
 }
 
-export function Badge({ children, tone = 'neutral' }: { children: string; tone?: keyof typeof status }) {
+export function Badge({ children, tone = 'neutral' }: { children: string; tone?: StatusTone }) {
+  const styles = useStyles();
+  const { status } = useAppTheme();
   const { background, foreground } = status[tone];
   return <Text style={[styles.badge, { color: foreground, backgroundColor: background }]}>{children}</Text>;
 }
@@ -35,6 +39,8 @@ type SourceCardProps = {
 };
 
 export function SourceCard({ title, description, icon: Icon, onPress, children }: SourceCardProps) {
+  const styles = useStyles();
+  const { colors } = useAppTheme();
   const content = (
     <>
       <View style={styles.cardTop}>
@@ -61,6 +67,7 @@ export function SourceCard({ title, description, icon: Icon, onPress, children }
 }
 
 export function Banner({ children }: { children: string }) {
+  const styles = useStyles();
   return <Text accessibilityLiveRegion="polite" style={styles.banner}>{children}</Text>;
 }
 
@@ -72,8 +79,10 @@ const pathIcons = {
 type PathKind = keyof typeof pathIcons;
 
 export function PathChip({ children, tone = 'neutral', dimmed = false }: {
-  children: string; tone?: keyof typeof status; dimmed?: boolean;
+  children: string; tone?: StatusTone; dimmed?: boolean;
 }) {
+  const styles = useStyles();
+  const { colors, status } = useAppTheme();
   const ink = status[tone];
   return (
     <Text style={[styles.badge, styles.pathChip, {
@@ -87,6 +96,8 @@ export function PathChip({ children, tone = 'neutral', dimmed = false }: {
 export function PathRow({ kind, onPress, children, thumbnail }: {
   kind: PathKind; onPress: () => void; children: ReactNode; thumbnail?: ReactNode;
 }) {
+  const styles = useStyles();
+  const { colors, status } = useAppTheme();
   const Icon = pathIcons[kind];
   const tone = status[kind === 'excluded' || kind === 'scheduled' ? 'neutral' : kind];
   const flagged = kind === 'warning' || kind === 'conflict';
@@ -140,6 +151,7 @@ export function TimelineRow({
   reason: string;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   const scheduled = record.kind === 'calendar';
   const labels = [...new Set(flags?.map((flag) => flag.label))];
   let kind: PathKind = scheduled ? 'scheduled' : 'evidence';
@@ -169,28 +181,14 @@ export function TimelineRow({
   );
 }
 
-export const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const staticStyles = StyleSheet.create({
   page: { padding: space.xl, gap: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
   fillHeight: { flexGrow: 1 },
   tabPage: { paddingBottom: tabSlotHeight + tabBarBorderWidth + space.sm },
-  hero: { fontSize: fontSize.hero, fontWeight: '500', color: colors.text },
-  heading: { fontSize: fontSize.title, fontWeight: '500', color: colors.text },
-  secondary: { fontSize: fontSize.secondary, color: colors.secondary, lineHeight: 21 },
   heroGroup: { gap: space.sm, marginVertical: space.lg },
   timelineSection: { gap: space.sm },
   fill: { flex: 1, gap: space.xs },
-  card: {
-    minHeight: touchTarget,
-    padding: space.lg,
-    gap: space.md,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: cardRadius,
-  },
   cardTop: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
-  cardTitle: { fontSize: fontSize.body, fontWeight: '500', color: colors.text },
   pressed: { opacity: 0.68 },
   badge: {
     overflow: 'hidden',
@@ -201,13 +199,6 @@ export const styles = StyleSheet.create({
     fontSize: fontSize.caption,
     fontWeight: '500',
   },
-  banner: {
-    backgroundColor: status.neutral.background,
-    color: status.neutral.foreground,
-    padding: space.md,
-    borderRadius: cardRadius,
-    fontSize: fontSize.secondary,
-  },
   button: { borderRadius: cardRadius },
   buttonContent: { minHeight: touchTarget },
   pathRow: { flexDirection: 'row', gap: space.md, minHeight: touchTarget },
@@ -217,7 +208,37 @@ export const styles = StyleSheet.create({
   pathBody: { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingBottom: space.sm },
   pathTags: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
   pathChip: { borderWidth: 1, maxWidth: '100%', flexShrink: 1 },
-  dimmed: { color: colors.secondary },
   thumbnail: { width: 52, height: 52, borderRadius: space.sm },
   largeImage: { width: '100%', aspectRatio: 16 / 10, borderRadius: cardRadius },
 });
+
+export function useStyles() {
+  const { colors, status } = useAppTheme();
+  return useMemo(() => ({
+    ...staticStyles,
+    ...StyleSheet.create({
+      screen: { flex: 1, backgroundColor: colors.background },
+      hero: { fontSize: fontSize.hero, fontWeight: '500', color: colors.text },
+      heading: { fontSize: fontSize.title, fontWeight: '500', color: colors.text },
+      secondary: { fontSize: fontSize.secondary, color: colors.secondary, lineHeight: 21 },
+      card: {
+        minHeight: touchTarget,
+        padding: space.lg,
+        gap: space.md,
+        backgroundColor: colors.surface,
+        borderColor: colors.border,
+        borderWidth: 1,
+        borderRadius: cardRadius,
+      },
+      cardTitle: { fontSize: fontSize.body, fontWeight: '500', color: colors.text },
+      banner: {
+        backgroundColor: status.neutral.background,
+        color: status.neutral.foreground,
+        padding: space.md,
+        borderRadius: cardRadius,
+        fontSize: fontSize.secondary,
+      },
+      dimmed: { color: colors.secondary },
+    }),
+  }), [colors, status]);
+}

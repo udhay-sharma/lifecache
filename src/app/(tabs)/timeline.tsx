@@ -5,7 +5,7 @@ import { ActivityIndicator, Button } from 'react-native-paper';
 
 import { TransitionItem } from '@/components/transition-item';
 import { ReconstructionChange } from '@/components/reconstruction-change';
-import { Badge, Banner, Screen, TimelineRow, styles } from '@/components/lifecache-ui';
+import { Badge, Banner, Screen, TimelineRow, useStyles } from '@/components/lifecache-ui';
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
@@ -23,10 +23,12 @@ type BuildState =
 
 export default function TimelineScreen() {
   const { example, started } = useLocalSearchParams<{ example?: string; started?: string }>();
-  return <TimelineContent key={started ?? example ?? 'day'} example={example} started={started} />;
+  const { state: { resetVersion } } = useSession();
+  return <TimelineContent key={resetVersion + ':' + (started ?? example ?? 'day')} example={example} started={started} />;
 }
 
 function TimelineContent({ example, started }: { example?: string; started?: string }) {
+  const styles = useStyles();
   const router = useRouter();
   const [layoutMs, setLayoutMs] = useState<number>();
   const { state, dispatch, getTimeline } = useSession();

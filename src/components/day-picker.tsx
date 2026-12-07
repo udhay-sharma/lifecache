@@ -3,10 +3,13 @@ import { Calendar } from 'lucide-react-native';
 import { useState } from 'react';
 import { Button } from 'react-native-paper';
 
-import { styles } from './lifecache-ui';
+import { useStyles } from './lifecache-ui';
+import { useAppTheme } from '@/theme-context';
 import { type DayPickerProps, formatDay } from '@/reconstruction/dates';
 
 export function DayPicker({ value, onChange }: DayPickerProps) {
+  const { scheme } = useAppTheme();
+  const styles = useStyles();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -22,6 +25,7 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
         <DateTimePicker
           value={value}
           mode="date"
+          themeVariant={scheme}
           onValueChange={(_event, day) => {
             setOpen(false);
             onChange(day);

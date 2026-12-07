@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
-import { styles } from './lifecache-ui';
+import { useStyles } from './lifecache-ui';
 
 export function PhotoOffset({ value, onChange }: { value?: string; onChange: (value?: string) => void }) {
+  const styles = useStyles();
   const [editing, setEditing] = useState(false);
   const [input, setInput] = useState(value ?? '');
   const offset = input.trim();

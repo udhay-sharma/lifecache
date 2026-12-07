@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { CalendarDays, Camera, ChevronRight } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useMemo, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
+import { useAppTheme } from '@/theme-context';
 
 import { DayPicker } from '@/components/day-picker';
 import { GroupingPreview } from '@/components/grouping-preview';
-import { Banner, Screen, SourceCard, styles } from '@/components/lifecache-ui';
+import { Banner, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
 import { LibraryPhotoPicker } from '@/components/library-photo-picker';
 import { PhotoSourceComparison } from '@/components/photo-source-comparison';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
@@ -16,7 +17,7 @@ import { resolvePhotoPlace } from '@/reconstruction/places';
 import { pickPhotos } from '@/reconstruction/photo-source';
 import type { CalendarRecord, PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
-import { colors, space } from '@/theme';
+import { space } from '@/theme';
 
 type CalendarStatus = 'idle' | 'loading' | 'ready' | 'denied' | 'settings' | 'error' | 'unavailable';
 
@@ -35,6 +36,9 @@ function calendarDescription(status: CalendarStatus, count: number) {
 }
 
 export default function NewReconstructionScreen() {
+  const { colors } = useAppTheme();
+  const calendarStyles = useCalendarStyles();
+  const styles = useStyles();
   const { state, dispatch } = useSession();
   const router = useRouter();
   const [message, setMessage] = useState('');
@@ -249,12 +253,21 @@ export default function NewReconstructionScreen() {
   );
 }
 
-const calendarStyles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   group: { gap: space.sm },
-  entry: {
-    gap: space.xs,
-    paddingBottom: space.sm,
-    borderBottomColor: colors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
 });
+
+function useCalendarStyles() {
+  const { colors } = useAppTheme();
+  return useMemo(() => ({
+    ...staticStyles,
+    ...StyleSheet.create({
+      entry: {
+        gap: space.xs,
+        paddingBottom: space.sm,
+        borderBottomColor: colors.border,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+      },
+    }),
+  }), [colors]);
+}

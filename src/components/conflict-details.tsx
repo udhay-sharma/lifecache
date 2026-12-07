@@ -2,12 +2,13 @@ import { useRouter } from 'expo-router';
 import { CalendarDays, Camera } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 
-import { Badge, SourceCard, styles } from './lifecache-ui';
+import { Badge, SourceCard, useStyles } from './lifecache-ui';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
 import type { Conflict } from '@/reconstruction/conflicts';
 import { recordedClock } from '@/reconstruction/dates';
 
 export function ConflictDetails({ flags, sample }: { flags: readonly Conflict[]; sample: boolean }) {
+  const styles = useStyles();
   const router = useRouter();
   return (
     <View style={styles.timelineSection}>

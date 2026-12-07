@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Camera } from 'lucide-react-native';
 import { Text } from 'react-native';
 
-import { Badge, PathChip, PathRow, Screen, SourceCard, styles } from './lifecache-ui';
+import { Badge, PathChip, PathRow, Screen, SourceCard, useStyles } from './lifecache-ui';
 import { localClock } from '@/reconstruction/calendar-records';
 import { recordedClock } from '@/reconstruction/dates';
 import type { Transition } from '@/reconstruction/inference';
@@ -10,6 +10,7 @@ import type { Transition } from '@/reconstruction/inference';
 export function TransitionItem({ gap, sample, details = false }: {
   gap: Transition; sample: boolean; details?: boolean;
 }) {
+  const styles = useStyles();
   const router = useRouter();
   const inferred = gap.label === 'Inferred';
   const title = inferred ? 'Possible transition' : 'Insufficient evidence';

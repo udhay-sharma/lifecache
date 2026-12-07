@@ -1,15 +1,16 @@
 import { Image } from 'expo-image';
 import { Check } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FlatList, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAppTheme } from '@/theme-context';
 
-import { Banner, styles } from '@/components/lifecache-ui';
+import { Banner, useStyles } from '@/components/lifecache-ui';
 import { formatDay } from '@/reconstruction/dates';
 import { listLibraryPhotos, readPhotoSelection, type LibraryPhoto } from '@/reconstruction/photo-source';
 import type { PhotoRecord } from '@/reconstruction/records';
-import { colors, space, status } from '@/theme';
+import { space } from '@/theme';
 
 type PhotoSelection = ReadonlyMap<string, LibraryPhoto | PhotoRecord>;
 type Scope = 'day' | 'recent';
@@ -25,6 +26,9 @@ export function LibraryPhotoPicker({
   onCancel: () => void;
   onConfirm: (photos: PhotoRecord[], elapsedMs?: number) => void;
 }) {
+  const { status } = useAppTheme();
+  const pickerStyles = usePickerStyles();
+  const styles = useStyles();
   const [scope, setScope] = useState<Scope>('day');
   const [assets, setAssets] = useState<LibraryPhoto[]>([]);
   const [next, setNext] = useState<string>();
@@ -192,10 +196,19 @@ export function LibraryPhotoPicker({
   );
 }
 
-const pickerStyles = StyleSheet.create({
+const staticStyles = StyleSheet.create({
   content: { paddingHorizontal: space.lg },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   list: { gap: space.sm, paddingVertical: space.sm },
   actions: { gap: space.xs },
-  selected: { borderColor: status.evidence.node, backgroundColor: colors.surface },
 });
+
+function usePickerStyles() {
+  const { colors, status } = useAppTheme();
+  return useMemo(() => ({
+    ...staticStyles,
+    ...StyleSheet.create({
+      selected: { borderColor: status.evidence.node, backgroundColor: colors.surface },
+    }),
+  }), [colors, status]);
+}

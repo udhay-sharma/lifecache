@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 
-import { Banner, styles } from './lifecache-ui';
+import { Banner, useStyles } from './lifecache-ui';
 import type { SourceRecord } from '@/reconstruction/records';
 
 export function ReconstructionChange({ record, excluded, changes, onRestore }: {
@@ -10,6 +10,7 @@ export function ReconstructionChange({ record, excluded, changes, onRestore }: {
   changes: readonly string[];
   onRestore?: () => void;
 }) {
+  const styles = useStyles();
   const source = record.kind === 'photo' ? 'photo' : 'calendar entry';
   return (
     <View accessibilityLiveRegion="polite" style={styles.card}>

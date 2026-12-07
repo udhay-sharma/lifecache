@@ -1,17 +1,20 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { House, Plus, Route, Settings } from 'lucide-react-native';
-import { Fragment } from 'react';
+import { useMemo, Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppTheme } from '@/theme-context';
 
 import { tabBarBorderWidth, tabSlotHeight } from '@/components/lifecache-ui';
 import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
-import { colors, fontSize, space, status } from '@/theme';
+import { fontSize, space } from '@/theme';
 
 const icons = { index: House, timeline: Route, settings: Settings };
 const iconSize = 24;
 const labelScaleLimit = 1.2;
 
 export function LifeCacheTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const { colors } = useAppTheme();
+  const styles = useTabBarStyles();
   const start = useNewReconstruction();
 
   return (
@@ -60,21 +63,30 @@ export function LifeCacheTabBar({ state, descriptors, emitter, navigateToTab, in
   );
 }
 
-const styles = StyleSheet.create({
-  bar: {
-    position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row',
-    backgroundColor: colors.surface, borderTopWidth: tabBarBorderWidth, borderColor: colors.border,
-    borderTopLeftRadius: 20, borderTopRightRadius: 20,
-  },
+const staticStyles = StyleSheet.create({
   slot: {
     flex: 1, minHeight: tabSlotHeight, gap: space.xs,
     alignItems: 'center', justifyContent: 'center',
   },
   icon: { width: iconSize, height: iconSize },
-  label: { maxWidth: '100%', color: colors.secondary, fontSize: fontSize.caption },
-  badge: {
-    position: 'absolute', top: -space.xs, left: '75%', minWidth: 18,
-    paddingHorizontal: space.xs, borderRadius: 12, overflow: 'hidden', textAlign: 'center',
-    color: status.warning.foreground, backgroundColor: status.warning.background, fontSize: fontSize.caption,
-  },
 });
+
+function useTabBarStyles() {
+  const { colors, status } = useAppTheme();
+  return useMemo(() => ({
+    ...staticStyles,
+    ...StyleSheet.create({
+      bar: {
+        position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row',
+        backgroundColor: colors.surface, borderTopWidth: tabBarBorderWidth, borderColor: colors.border,
+        borderTopLeftRadius: 20, borderTopRightRadius: 20,
+      },
+      label: { maxWidth: '100%', color: colors.secondary, fontSize: fontSize.caption },
+      badge: {
+        position: 'absolute', top: -space.xs, left: '75%', minWidth: 18,
+        paddingHorizontal: space.xs, borderRadius: 12, overflow: 'hidden', textAlign: 'center',
+        color: status.warning.foreground, backgroundColor: status.warning.background, fontSize: fontSize.caption,
+      },
+    }),
+  }), [colors, status]);
+}

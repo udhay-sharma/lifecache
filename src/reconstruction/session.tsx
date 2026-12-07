@@ -5,6 +5,7 @@ import { confirmPlace, type ConfirmedPlace } from './places';
 import type { SourceRecord } from './records';
 
 type Session = {
+  resetVersion: number;
   day: Date;
   excludedIds: readonly string[];
   change?: SourceChange;
@@ -15,6 +16,7 @@ type Session = {
 };
 
 type Action =
+  | { type: 'reset' }
   | { type: 'start'; mode: Session['mode']; day?: Date; records?: Session['records'] }
   | { type: 'setExcluded'; id: string; excluded: boolean }
   | { type: 'selectDay'; day: Date }
@@ -28,13 +30,16 @@ function localDay(date = new Date()) {
 }
 
 function initialSession(): Session {
-  return { day: localDay(), excludedIds: [], records: [], places: [], mode: 'personal', status: 'idle' };
+  return { resetVersion: 0, day: localDay(), excludedIds: [], records: [], places: [], mode: 'personal', status: 'idle' };
 }
 
 function updateSession(state: Session, action: Action): Session {
   switch (action.type) {
+    case 'reset':
+      return { ...initialSession(), resetVersion: state.resetVersion + 1 };
     case 'start':
       return {
+        resetVersion: state.resetVersion,
         day: localDay(action.day),
         excludedIds: [], change: undefined,
         mode: action.mode,
