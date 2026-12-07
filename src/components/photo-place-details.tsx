@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, TextInput } from 'react-native-paper';
 
-import { styles } from '@/components/lifecache-ui';
+import { useStyles } from '@/components/lifecache-ui';
 import { calendarVenueSuggestions, nearbyPlaces } from '@/reconstruction/places';
 import type { PhotoRecord } from '@/reconstruction/records';
 import { useSession } from '@/reconstruction/session';
 
-export function PhotoPlaceDetails({ photo }: { photo: PhotoRecord }) {
-  const { state, dispatch } = useSession();
+export function PhotoPlaceDetails({ photo, draft = false }: { photo: PhotoRecord; draft?: boolean }) {
+  const styles = useStyles();
+  const { state, dispatch } = useSession(draft);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState('');
   if (!photo.coordinates) return null;
@@ -26,15 +27,11 @@ export function PhotoPlaceDetails({ photo }: { photo: PhotoRecord }) {
   return (
     <View style={styles.card}>
       <Text style={styles.heading}>Place</Text>
-      {place ? (
+      {place && (
         <>
           <Text style={styles.cardTitle}>{place.name}</Text>
           <Text style={styles.secondary}>Confirmed names: {place.aliases.join(', ')}</Text>
         </>
-      ) : (
-        <Text style={styles.secondary}>
-          Location recorded: {photo.coordinates.latitude.toFixed(5)}, {photo.coordinates.longitude.toFixed(5)}
-        </Text>
       )}
       {matches.length > 1 ? (
         <Text style={styles.secondary}>More than one confirmed place is nearby. The place is unresolved.</Text>

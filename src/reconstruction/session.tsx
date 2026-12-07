@@ -5,6 +5,7 @@ import { confirmPlace, type ConfirmedPlace } from './places';
 import type { SourceRecord } from './records';
 
 type Session = {
+  resetVersion: number;
   day: Date;
   excludedIds: readonly string[];
   change?: SourceChange;
@@ -15,6 +16,7 @@ type Session = {
 };
 
 type Action =
+  | { type: 'reset' }
   | { type: 'start'; mode: Session['mode']; day?: Date; records?: Session['records'] }
   | { type: 'setExcluded'; id: string; excluded: boolean }
   | { type: 'selectDay'; day: Date }
@@ -28,13 +30,16 @@ function localDay(date = new Date()) {
 }
 
 function initialSession(): Session {
-  return { day: localDay(), excludedIds: [], records: [], places: [], mode: 'personal', status: 'idle' };
+  return { resetVersion: 0, day: localDay(), excludedIds: [], records: [], places: [], mode: 'personal', status: 'idle' };
 }
 
 function updateSession(state: Session, action: Action): Session {
   switch (action.type) {
+    case 'reset':
+      return { ...initialSession(), resetVersion: state.resetVersion + 1 };
     case 'start':
       return {
+        resetVersion: state.resetVersion,
         day: localDay(action.day),
         excludedIds: [], change: undefined,
         mode: action.mode,
@@ -84,27 +89,79 @@ function updateSession(state: Session, action: Action): Session {
   }
 }
 
-const SessionContext = createContext<{
+type SessionStore = { current: Session; draft: Session };
+type StoreAction =
+  | { type: 'edit'; action: Action; draft: boolean }
+  | { type: 'startDraft' }
+  | { type: 'publishDraft' };
+
+function initialStore(): SessionStore {
+  return { current: initialSession(), draft: initialSession() };
+}
+
+function updateStore(store: SessionStore, action: StoreAction): SessionStore {
+  switch (action.type) {
+    case 'startDraft':
+      return {
+        ...store,
+        draft: { ...initialSession(), places: store.current.places, resetVersion: store.current.resetVersion },
+      };
+    case 'publishDraft':
+      return { ...store, current: store.draft };
+    case 'edit':
+      if (action.draft) {
+        const draft = updateSession(store.draft, action.action);
+        return draft === store.draft ? store : { ...store, draft };
+      }
+      const current = updateSession(store.current, action.action);
+      if (current === store.current) return store;
+      return { current, draft: action.action.type === 'reset' ? initialSession() : store.draft };
+  }
+}
+
+type SessionContextValue = {
   state: Session;
   dispatch: React.Dispatch<Action>;
   getTimeline: ReturnType<typeof createTimelineCache>;
+};
+
+const SessionContext = createContext<{
+  current: SessionContextValue;
+  draft: SessionContextValue;
+  startDraft: () => void;
+  publishDraft: () => void;
 } | null>(null);
 
-export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(updateSession, undefined, initialSession);
-
-  const getTimeline = useMemo(() => createTimelineCache(state.records, state.places, state.mode === 'sample'),
+function useTimelineCache(state: Session) {
+  return useMemo(() => createTimelineCache(state.records, state.places, state.mode === 'sample'),
     [state.records, state.places, state.mode]);
-
-  return (
-    <SessionContext.Provider value={{ state, dispatch, getTimeline }}>
-      {children}
-    </SessionContext.Provider>
-  );
 }
 
-export function useSession() {
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [{ current, draft }, dispatch] = useReducer(updateStore, undefined, initialStore);
+  const currentTimeline = useTimelineCache(current);
+  const draftTimeline = useTimelineCache(draft);
+  const value = useMemo(() => ({
+    current: {
+      state: current,
+      dispatch: (action: Action) => dispatch({ type: 'edit', action, draft: false }),
+      getTimeline: currentTimeline,
+    },
+    draft: {
+      state: draft,
+      dispatch: (action: Action) => dispatch({ type: 'edit', action, draft: true }),
+      getTimeline: draftTimeline,
+    },
+    startDraft: () => dispatch({ type: 'startDraft' }),
+    publishDraft: () => dispatch({ type: 'publishDraft' }),
+  }), [current, currentTimeline, draft, draftTimeline]);
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(draft = false) {
   const session = useContext(SessionContext);
   if (!session) throw new Error('SessionProvider is missing.');
-  return session;
+  const { startDraft, publishDraft } = session;
+  return { ...(draft ? session.draft : session.current), startDraft, publishDraft };
 }
