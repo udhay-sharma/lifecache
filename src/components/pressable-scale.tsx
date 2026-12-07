@@ -1,15 +1,17 @@
-import type { ReactNode } from 'react';
-import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { Animated as NativeAnimated, Easing, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { useAppMotion } from '@/app-motion';
 
 type PressEvents = Pick<PressableProps, 'onPressIn' | 'onPressOut'>;
 
-export function ScaleOnPress({ children, containerStyle }: {
+type ScaleOnPressProps = {
   children: (events: PressEvents) => ReactNode;
   containerStyle?: StyleProp<ViewStyle>;
-}) {
+};
+
+export function ScaleOnPress({ children, containerStyle }: ScaleOnPressProps) {
   const { reduceMotion } = useAppMotion();
   const scale = useSharedValue(1);
   const transform = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
@@ -25,11 +27,44 @@ export function ScaleOnPress({ children, containerStyle }: {
   );
 }
 
-export function PressableScale({ containerStyle, onPressIn, onPressOut, ...props }: PressableProps & {
-  containerStyle?: StyleProp<ViewStyle>;
-}) {
+function NativeScaleOnPress({ children, containerStyle }: ScaleOnPressProps) {
+  const { reduceMotion } = useAppMotion();
+  const [scale] = useState(() => new NativeAnimated.Value(1));
+
+  useLayoutEffect(() => {
+    if (reduceMotion) scale.setValue(1);
+    return () => scale.stopAnimation();
+  }, [reduceMotion, scale]);
+
   return (
-    <ScaleOnPress containerStyle={containerStyle}>
+    <NativeAnimated.View style={[containerStyle, !reduceMotion && { transform: [{ scale }] }]}>
+      {children({
+        onPressIn: () => {
+          if (reduceMotion) return;
+          NativeAnimated.timing(scale, {
+            toValue: 0.98, duration: 90, easing: Easing.out(Easing.cubic), useNativeDriver: true, isInteraction: false,
+          }).start();
+        },
+        onPressOut: () => {
+          if (reduceMotion) return;
+          NativeAnimated.spring(scale, {
+            toValue: 1, stiffness: 520, damping: 28, mass: 0.45, overshootClamping: true,
+            restDisplacementThreshold: 0.001, restSpeedThreshold: 0.05,
+            useNativeDriver: true, isInteraction: false,
+          }).start();
+        },
+      })}
+    </NativeAnimated.View>
+  );
+}
+
+export function PressableScale({ containerStyle, nativeFeedback, onPressIn, onPressOut, ...props }: PressableProps & {
+  containerStyle?: StyleProp<ViewStyle>;
+  nativeFeedback?: boolean;
+}) {
+  const Feedback = nativeFeedback ? NativeScaleOnPress : ScaleOnPress;
+  return (
+    <Feedback containerStyle={containerStyle}>
       {(events) => (
         <Pressable {...props}
           onPressIn={(event) => {
@@ -42,6 +77,6 @@ export function PressableScale({ containerStyle, onPressIn, onPressOut, ...props
           }}
         />
       )}
-    </ScaleOnPress>
+    </Feedback>
   );
 }

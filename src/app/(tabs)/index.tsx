@@ -50,11 +50,11 @@ export default function HomeScreen() {
         <Text style={homeStyles.secondary}>From your calendar and photos, on this phone.</Text>
       </Animated.View>
       <Animated.View entering={entering?.[2]} style={homeStyles.actions}>
-        <PressableScale accessibilityRole="button" onPress={start}
+        <PressableScale nativeFeedback accessibilityRole="button" onPress={start}
           style={({ pressed }) => [homeStyles.pill, homeStyles.primary, pressed && styles.pressed]}>
           <Text style={[homeStyles.buttonLabel, homeStyles.primaryLabel]}>New reconstruction</Text>
         </PressableScale>
-        <PressableScale
+        <PressableScale nativeFeedback
           style={({ pressed }) => [homeStyles.pill, homeStyles.outlined, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Try an example day"
@@ -66,7 +66,7 @@ export default function HomeScreen() {
           <Text style={homeStyles.buttonLabel}>Try an example day</Text>
           <View style={homeStyles.chip}><Badge>Sample data</Badge></View>
         </PressableScale>
-        <PressableScale
+        <PressableScale nativeFeedback
           style={({ pressed }) => [homeStyles.pill, homeStyles.outlined, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="More examples: conflicts, sample data"

@@ -1,9 +1,9 @@
 import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated as NativeAnimated, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
+import { Fragment, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated as NativeAnimated, BackHandler, LayoutAnimation, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
-import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppMotion } from '@/app-motion';
@@ -32,14 +32,18 @@ let hasOpenedTimeline = false;
 const actionSize = 56;
 const actionGap = space.lg;
 const tabBarHeight = tabSlotHeight + tabBarBorderWidth;
-const rowTransition = LinearTransition.duration(250).reduceMotion(ReduceMotion.Never);
+const exclusionDuration = 250;
+const exclusionFadeOutDuration = 100;
+const exclusionTransition = Platform.OS === 'android'
+  ? { duration: exclusionDuration, update: { type: LayoutAnimation.Types.easeInEaseOut } }
+  : LayoutAnimation.create(exclusionDuration, LayoutAnimation.Types.easeInEaseOut, LayoutAnimation.Properties.opacity);
 const readyFade = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
 const entranceRowLimit = 6;
 
 type BuildState =
   | { status: 'building' | 'error' }
   | { status: 'ready'; result: Timeline; baseline: Timeline; excluded: ReadonlySet<string>;
-      change?: SourceChange; changes: string[] };
+      change?: SourceChange; changes: string[]; fadeChangedRow?: boolean };
 
 export default function TimelineScreen() {
   const { example, started } = useLocalSearchParams<{ example?: string; started?: string }>();
@@ -81,25 +85,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const [build, setBuild] = useState<BuildState>({ status: 'building' });
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    // Give the native screen a frame to display its loading state and respond to Back.
-    const frame = requestAnimationFrame(() => {
-      try {
-        if (__DEV__ && process.env.EXPO_PUBLIC_TEST_REBUILD === '1' && attempt === 0) {
-          throw new Error('Simulated first build failure');
-        }
-        const result = getTimeline(excludedIds);
-        setBuild({ status: 'ready', result, baseline: getTimeline([]), excluded: new Set(excludedIds), change,
-          changes: change ? describeChanges(getTimeline(change.previousIds), result, records) : [] });
-      } catch {
-        setBuild({ status: 'error' });
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [records, excludedIds, change, getTimeline, attempt]);
-
   const completedChange = build.status === 'ready' ? build.change : undefined;
-  const layout = completedChange && !reduceMotion ? rowTransition : undefined;
   const result = build.status === 'ready' ? build.result : undefined;
   const presented = useSyncExternalStore(presentation.subscribe, presentation.isClaimed, presentation.isClaimed);
   useLayoutEffect(() => {
@@ -111,17 +97,67 @@ function TimelineContent({ example, started }: { example?: string; started?: str
 
   const gapsAfter = new Map([...(result?.gaps.values() ?? [])].map((gap) => [gap.photos[0]?.id ?? gap.eventId, gap]));
   const building = records.length > 0 && (build.status === 'building' || (build.status === 'ready' && !focused && !presented));
-  const { viewport, registerRow } = useTimelineRowEntrance(
+  const { viewport, registerRow, getRowOpacity } = useTimelineRowEntrance(
     focused, !!result && !building && records.length > 0, change, reduceMotion, insets.top, insets.bottom,
   );
+
+  const publishBuild = useEffectEvent((next: Extract<BuildState, { status: 'ready' }>) => {
+    if (build.status !== 'ready' || !next.change || next.change === build.change || reduceMotion) {
+      setBuild(next);
+      return;
+    }
+
+    // Fabric may disable Android layout animations, so the affected card has its own opacity transition.
+    const opacity = Platform.OS === 'android' ? getRowOpacity(next.change.id) : undefined;
+    if (!opacity) {
+      LayoutAnimation.configureNext(exclusionTransition);
+      setBuild(next);
+      return;
+    }
+
+    const fade = NativeAnimated.timing(opacity, {
+      toValue: 0, duration: exclusionFadeOutDuration, useNativeDriver: true, isInteraction: false,
+    });
+    fade.start(({ finished }) => {
+      if (!finished) return;
+      LayoutAnimation.configureNext(exclusionTransition);
+      setBuild({ ...next, fadeChangedRow: true });
+    });
+    return () => {
+      fade.stop();
+      opacity.setValue(1);
+    };
+  });
+
+  useEffect(() => {
+    // Give the native screen a frame to display its loading state and respond to Back.
+    let cancelTransition: (() => void) | undefined;
+    const frame = requestAnimationFrame(() => {
+      try {
+        if (__DEV__ && process.env.EXPO_PUBLIC_TEST_REBUILD === '1' && attempt === 0) {
+          throw new Error('Simulated first build failure');
+        }
+        const result = getTimeline(excludedIds);
+        cancelTransition = publishBuild({ status: 'ready', result, baseline: getTimeline([]), excluded: new Set(excludedIds), change,
+          changes: change ? describeChanges(getTimeline(change.previousIds), result, records) : [] });
+      } catch {
+        setBuild({ status: 'error' });
+      }
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      cancelTransition?.();
+    };
+  }, [records, excludedIds, change, getTimeline, attempt]);
+
   function gapAfter(recordId: string) {
     const gap = gapsAfter.get(recordId);
     return gap ? (
-      <Animated.View layout={layout}>
+      <View>
         <TimelineEntranceRow id={gap.id} register={registerRow}>
           <TransitionItem gap={gap} sample={isSample} />
         </TimelineEntranceRow>
-      </Animated.View>
+      </View>
     ) : null;
   }
 
@@ -141,8 +177,9 @@ function TimelineContent({ example, started }: { example?: string; started?: str
     const changed = completedChange?.id === record.id;
     const highlight = changed ? reduceMotion ? 'static' : excluded ? 'exclude' : 'restore' : undefined;
     return (
-      <Animated.View key={record.id} layout={layout} style={styles.timelineSection}>
-        <TimelineEntranceRow id={record.id} register={registerRow}>
+      <View key={record.id} style={styles.timelineSection}>
+        <TimelineEntranceRow key={excluded ? 'excluded' : 'active'} id={record.id} register={registerRow}
+          fadeIn={changed && build.status === 'ready' && build.fadeChangedRow && !reduceMotion}>
           <TimelineRow
             excluded={excluded}
             highlight={highlight}
@@ -157,12 +194,12 @@ function TimelineContent({ example, started }: { example?: string; started?: str
         {build.status === 'ready' && changed && (
           <ReconstructionChange key={excluded ? 'excluded' : 'restored'} record={record} excluded={excluded}
             excludedCount={excludedCounts[record.kind]} changes={build.changes} records={records}
-            reduceMotion={reduceMotion} onRestore={() => {
+            onRestore={() => {
               void light();
               dispatch({ type: 'setExcluded', id: record.id, excluded: false });
             }} />
         )}
-      </Animated.View>
+      </View>
     );
   }
 
@@ -246,7 +283,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
               </View>
             )}
             {result.events.map(({ event, photos }) => (
-              <Animated.View key={event.id} layout={layout} style={styles.timelineSection}>
+              <View key={event.id} style={styles.timelineSection}>
                 {renderRow(event)}
                 {gapAfter(event.id)}
                 {[...photos, ...(archivedByEvent.get(event.id) ?? [])]
@@ -258,28 +295,28 @@ function TimelineContent({ example, started }: { example?: string; started?: str
                       {gapAfter(photo.record.id)}
                     </Fragment>
                   ))}
-              </Animated.View>
+              </View>
             ))}
             {archived.size > 0 && (
-              <Animated.View layout={layout} style={styles.timelineSection}>
+              <View style={styles.timelineSection}>
                 <Text accessibilityRole="header" style={styles.heading}>Excluded sources</Text>
                 {[...archived.values()].map((record) => renderRow(record))}
-              </Animated.View>
+              </View>
             )}
             {result.allDay.length > 0 && (
-              <Animated.View layout={layout} style={styles.timelineSection}>
+              <View style={styles.timelineSection}>
                 <Text accessibilityRole="header" style={styles.heading}>All-day plans</Text>
                 {result.allDay.map((event) => renderRow(event))}
-              </Animated.View>
+              </View>
             )}
             {result.unassigned.length > 0 && (
-              <Animated.View layout={layout} style={styles.timelineSection}>
+              <View style={styles.timelineSection}>
                 <Text accessibilityRole="header" style={styles.heading}>Unassigned</Text>
                 {result.unassigned.map((photo) => renderRow(photo.record, photoNote(photo), photo.time.milliseconds))}
-              </Animated.View>
+              </View>
             )}
             {result.uncertain.length > 0 && (
-              <Animated.View layout={layout} style={styles.timelineSection}>
+              <View style={styles.timelineSection}>
                 <Text accessibilityRole="header" style={styles.heading}>Uncertain</Text>
                 {result.uncertain.map(({ record, photo, candidates }) => renderRow(
                   record,
@@ -288,7 +325,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
                     : 'Time unavailable'),
                   photo?.time.milliseconds,
                 ))}
-              </Animated.View>
+              </View>
             )}
           </>
         )}
@@ -326,8 +363,10 @@ const floatingStyles = StyleSheet.create({
 });
 
 type TimelineViewRef = ComponentRef<typeof View>;
-type EntranceRow = { view: TimelineViewRef; progress: NativeAnimated.Value };
-type RegisterRow = (id: string, view: TimelineViewRef | null, progress: NativeAnimated.Value) => void;
+type EntranceRow = { view: TimelineViewRef; progress: NativeAnimated.Value; opacity: NativeAnimated.Value };
+type RegisterRow = (
+  id: string, view: TimelineViewRef | null, progress: NativeAnimated.Value, opacity: NativeAnimated.Value,
+) => void;
 
 function useTimelineRowEntrance(
   focused: boolean, ready: boolean, change: SourceChange | undefined, reduceMotion: boolean,
@@ -338,8 +377,8 @@ function useTimelineRowEntrance(
   const playedForFocus = useRef(false);
   const lastFocusedChange = useRef(change);
 
-  const registerRow = useCallback<RegisterRow>((id, view, progress) => {
-    if (view) rows.current.set(id, { view, progress });
+  const registerRow = useCallback<RegisterRow>((id, view, progress, opacity) => {
+    if (view) rows.current.set(id, { view, progress, opacity });
     else rows.current.delete(id);
   }, []);
 
@@ -397,7 +436,8 @@ function useTimelineRowEntrance(
     };
   }, [focused, ready, change, reduceMotion, topInset, bottomInset]);
 
-  return { viewport, registerRow };
+  const getRowOpacity = useCallback((id: string) => rows.current.get(id)?.opacity, []);
+  return { viewport, registerRow, getRowOpacity };
 }
 
 function measureVerticalBounds(view: TimelineViewRef) {
@@ -406,15 +446,31 @@ function measureVerticalBounds(view: TimelineViewRef) {
   });
 }
 
-function TimelineEntranceRow({ id, register, children }: {
-  id: string; register: RegisterRow; children: ReactNode;
+function TimelineEntranceRow({ id, register, children, fadeIn = false }: {
+  id: string; register: RegisterRow; children: ReactNode; fadeIn?: boolean;
 }) {
   const [progress] = useState(() => new NativeAnimated.Value(1));
+  const [opacity] = useState(() => new NativeAnimated.Value(fadeIn ? 0 : 1));
   const style = useMemo(() => ({
-    opacity: progress,
+    opacity: NativeAnimated.multiply(progress, opacity),
     transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
-  }), [progress]);
-  const attach = useCallback((view: TimelineViewRef | null) => register(id, view, progress), [id, register, progress]);
+  }), [progress, opacity]);
+  const attach = useCallback(
+    (view: TimelineViewRef | null) => register(id, view, progress, opacity), [id, register, progress, opacity],
+  );
+
+  useLayoutEffect(() => {
+    if (!fadeIn) return;
+    const fade = NativeAnimated.timing(opacity, {
+      toValue: 1, duration: exclusionDuration - exclusionFadeOutDuration, useNativeDriver: true, isInteraction: false,
+    });
+    fade.start();
+    return () => {
+      fade.stop();
+      opacity.setValue(1);
+    };
+  }, [fadeIn, opacity]);
+
   return <NativeAnimated.View ref={attach} collapsable={false} style={style}>{children}</NativeAnimated.View>;
 }
 

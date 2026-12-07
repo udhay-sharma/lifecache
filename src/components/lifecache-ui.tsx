@@ -158,7 +158,7 @@ export function PathRow({ kind, onPress, children, thumbnail, highlight }: {
   const dashed = kind === 'inferred' || kind === 'excluded';
 
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress}
+    <PressableScale nativeFeedback accessibilityRole="button" onPress={onPress}
       style={({ pressed }) => [styles.pathRow, pressed && styles.pressed]}>
       <View style={styles.rail}>
         <View style={styles.connector}>
