@@ -1,4 +1,9 @@
-import { impactAsync, ImpactFeedbackStyle, notificationAsync, NotificationFeedbackType } from 'expo-haptics';
+// Haptics are used only for confirmation moments, never for navigation.
+import {
+  AndroidHaptics, impactAsync, ImpactFeedbackStyle, notificationAsync, NotificationFeedbackType,
+  performAndroidHapticsAsync, selectionAsync,
+} from 'expo-haptics';
+import { Platform } from 'react-native';
 
 async function play(feedback: () => Promise<void>) {
   try {
@@ -12,10 +17,20 @@ export function light() {
   return play(() => impactAsync(ImpactFeedbackStyle.Light));
 }
 
+export function selection() {
+  return play(() => Platform.OS === 'android'
+    ? performAndroidHapticsAsync(AndroidHaptics.Segment_Tick)
+    : selectionAsync());
+}
+
 export function success() {
-  return play(() => notificationAsync(NotificationFeedbackType.Success));
+  return play(() => Platform.OS === 'android'
+    ? performAndroidHapticsAsync(AndroidHaptics.Confirm)
+    : notificationAsync(NotificationFeedbackType.Success));
 }
 
 export function warning() {
-  return play(() => notificationAsync(NotificationFeedbackType.Warning));
+  return play(() => Platform.OS === 'android'
+    ? performAndroidHapticsAsync(AndroidHaptics.Reject)
+    : notificationAsync(NotificationFeedbackType.Warning));
 }

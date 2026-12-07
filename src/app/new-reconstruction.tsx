@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { useAppTheme } from '@/theme-context';
 
+import { PressableScale, ScaleOnPress } from '@/components/pressable-scale';
 import { displayLabel, displayTitle, photoTimeTitle, plainReason } from '@/components/display-text';
 import { DayPicker } from '@/components/day-picker';
 import { GroupingPreview } from '@/components/grouping-preview';
@@ -249,23 +250,28 @@ export default function NewReconstructionScreen() {
       {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && <GroupingPreview records={state.records} places={state.places} />}
       {message ? <Banner>{plainReason(message)}</Banner> : null}
       <View style={styles.timelineSection}>
-        <Button
-          mode="contained"
-          buttonColor={colors.accent}
-          textColor={colors.onAccent}
-          style={sourceStyles.buildButton}
-          contentStyle={sourceStyles.buildButtonContent}
-          disabled={calendarStatus === 'loading' || isPicking}
-          onPress={() => {
-            if (state.records.length === 0) {
-              setMessage('Add a calendar entry or photo to build your timeline.');
-              return;
-            }
-            setMessage('');
-            router.navigate('/timeline');
-          }}>
-          {displayLabel('Build timeline')}
-        </Button>
+        <ScaleOnPress>
+          {(pressEvents) => (
+            <Button
+              {...pressEvents}
+              mode="contained"
+              buttonColor={colors.accent}
+              textColor={colors.onAccent}
+              style={sourceStyles.buildButton}
+              contentStyle={sourceStyles.buildButtonContent}
+              disabled={calendarStatus === 'loading' || isPicking}
+              onPress={() => {
+                if (state.records.length === 0) {
+                  setMessage('Add a calendar entry or photo to build your timeline.');
+                  return;
+                }
+                setMessage('');
+                router.navigate('/timeline');
+              }}>
+              {displayLabel('Build timeline')}
+            </Button>
+          )}
+        </ScaleOnPress>
         <Text style={[styles.secondary, sourceStyles.caption]}>{plainReason('Processed on this device')}</Text>
       </View>
     </Screen>
@@ -300,10 +306,10 @@ function SourceHeader({ title, description, icon: Icon, onPress, trailing }: {
 
   if (!onPress) return <View style={[styles.cardTop, styles.buttonContent]}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}
+    <PressableScale accessibilityRole="button" onPress={onPress}
       style={({ pressed }) => [styles.cardTop, styles.buttonContent, pressed && styles.pressed]}>
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 

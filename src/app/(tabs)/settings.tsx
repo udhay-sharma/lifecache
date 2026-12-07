@@ -6,6 +6,8 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Portal, SegmentedButtons, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAppMotion } from '@/app-motion';
+import { selection, warning } from '@/haptics';
 import { Screen, tabBarBorderWidth, tabSlotHeight, useStyles } from '@/components/lifecache-ui';
 import { useSession } from '@/reconstruction/session';
 import { fontSize, space, touchTarget } from '@/theme';
@@ -25,6 +27,7 @@ const sourceRows = [
 
 export default function SettingsScreen() {
   const styles = useStyles();
+  const { beginTimelinePresentation } = useAppMotion();
   const { colors, mode, setMode } = useAppTheme();
   const { dispatch } = useSession();
   const { bottom } = useSafeAreaInsets();
@@ -34,6 +37,8 @@ export default function SettingsScreen() {
   const [message, setMessage] = useState('');
 
   async function clearLocalData() {
+    void warning();
+    beginTimelinePresentation();
     setConfirming(false);
     setClearing(true);
     dispatch({ type: 'reset' });
@@ -57,7 +62,10 @@ export default function SettingsScreen() {
           <SegmentedButtons<ThemeMode>
             style={settingsStyles.segments}
             value={mode}
-            onValueChange={setMode}
+            onValueChange={(nextMode) => {
+              if (nextMode !== mode) void selection();
+              setMode(nextMode);
+            }}
             buttons={appearanceOptions.map((option) => ({
               ...option,
               accessibilityLabel: option.label + ' appearance',

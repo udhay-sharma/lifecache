@@ -1,20 +1,28 @@
-import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, BackHandler, Platform, Text, View } from 'react-native';
+import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { Plus } from 'lucide-react-native';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
-import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { light } from '@/haptics';
+import { useAppMotion } from '@/app-motion';
+import { light, success } from '@/haptics';
+import { space } from '@/theme';
+import { useAppTheme } from '@/theme-context';
+import { PressableScale } from '@/components/pressable-scale';
+import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
 import { plainReason } from '@/components/display-text';
 import { TimelineBuilding } from '@/components/timeline-building';
 import { TimelineGuide, TimelineSummary } from '@/components/timeline-intro';
 import { TransitionItem } from '@/components/transition-item';
 import { ReconstructionChange } from '@/components/reconstruction-change';
-import { Badge, Banner, Screen, TimelineRow, useStyles } from '@/components/lifecache-ui';
+import { Badge, Banner, Screen, tabBarBorderWidth, tabSlotHeight, TimelineRow, useStyles } from '@/components/lifecache-ui';
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
 import { describeChanges, type SourceChange, type Timeline } from '@/reconstruction/exclusions';
+import type { Transition } from '@/reconstruction/inference';
 import type { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
 import { modelLoadMs } from '@/reconstruction/transition-model';
@@ -22,7 +30,13 @@ import { sampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
 
 let hasOpenedTimeline = false;
+const actionSize = 56;
+const actionGap = space.lg;
+const tabBarHeight = tabSlotHeight + tabBarBorderWidth;
 const rowTransition = LinearTransition.duration(250).reduceMotion(ReduceMotion.Never);
+const readyFade = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
+const rowEntrances = Array.from({ length: 8 }, (_, index) =>
+  FadeInDown.duration(200).delay(index * 50).reduceMotion(ReduceMotion.Never));
 
 type BuildState =
   | { status: 'building' | 'error' }
@@ -32,12 +46,18 @@ type BuildState =
 export default function TimelineScreen() {
   const { example, started } = useLocalSearchParams<{ example?: string; started?: string }>();
   const { state: { resetVersion } } = useSession();
-  return <TimelineContent key={resetVersion + ':' + (started ?? example ?? 'day')} example={example} started={started} />;
+  const { presentation } = useAppMotion();
+  return <TimelineContent key={resetVersion + ':' + presentation.id + ':' + (started ?? example ?? 'day')} example={example} started={started} />;
 }
 
 function TimelineContent({ example, started }: { example?: string; started?: string }) {
   const styles = useStyles();
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const startNewReconstruction = useNewReconstruction();
   const router = useRouter();
+  const focused = useIsFocused();
+  const { reduceMotion, presentation, beginTimelinePresentation } = useAppMotion();
   const [layoutMs, setLayoutMs] = useState<number>();
   const { state, dispatch, getTimeline } = useSession();
   const { records, excludedIds, change } = state;
@@ -80,33 +100,25 @@ function TimelineContent({ example, started }: { example?: string; started?: str
     return () => cancelAnimationFrame(frame);
   }, [records, excludedIds, change, getTimeline, attempt]);
 
-  const initialReduceMotion = useReducedMotion();
-  const [reduceMotion, setReduceMotion] = useState(initialReduceMotion);
-  useEffect(() => {
-    let needsInitialPreference = true;
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
-      needsInitialPreference = false;
-      setReduceMotion(enabled);
-    });
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (needsInitialPreference) setReduceMotion(enabled);
-    }).catch(() => {});
-    return () => {
-      needsInitialPreference = false;
-      subscription?.remove();
-    };
-  }, []);
-
   const completedChange = build.status === 'ready' ? build.change : undefined;
   const layout = completedChange && !reduceMotion ? rowTransition : undefined;
   const result = build.status === 'ready' ? build.result : undefined;
+  const presented = useSyncExternalStore(presentation.subscribe, presentation.isClaimed, presentation.isClaimed);
+  useLayoutEffect(() => {
+    if (focused && result && records.length > 0 && presentation.claim()) void success();
+  }, [focused, result, records.length, presentation]);
+
+  const animateEntrance = focused && !presented && !completedChange && !reduceMotion;
   const confidenceByRecord = result ? explainGrouping(result) : undefined;
 
   const gapsAfter = new Map([...(result?.gaps.values() ?? [])].map((gap) => [gap.photos[0]?.id ?? gap.eventId, gap]));
+  const entranceById = animateEntrance && result ? initialRowEntrances(result, gapsAfter) : undefined;
   function gapAfter(recordId: string) {
     const gap = gapsAfter.get(recordId);
     return gap ? (
-      <Animated.View layout={layout}><TransitionItem gap={gap} sample={isSample} /></Animated.View>
+      <Animated.View layout={layout} entering={entranceById?.get(gap.id)}>
+        <TransitionItem gap={gap} sample={isSample} />
+      </Animated.View>
     ) : null;
   }
 
@@ -126,7 +138,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
     const changed = completedChange?.id === record.id;
     const highlight = changed ? reduceMotion ? 'static' : excluded ? 'exclude' : 'restore' : undefined;
     return (
-      <Animated.View key={record.id} layout={layout} style={styles.timelineSection}>
+      <Animated.View key={record.id} layout={layout} entering={entranceById?.get(record.id)} style={styles.timelineSection}>
         <TimelineRow
           excluded={excluded}
           highlight={highlight}
@@ -151,7 +163,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
 
   const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : example === 'timing' ? '100-photo example' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
-  const building = !empty && build.status === 'building';
+  const building = !empty && (build.status === 'building' || (build.status === 'ready' && !focused && !presented));
   const tabBarBadge = empty ? undefined : result?.flags.size || undefined;
   const photoCount = result ? result.events.reduce((count, event) => count + event.photos.length, 0)
     + result.unassigned.length + result.uncertain.filter(({ record }) => record.kind === 'photo').length : 0;
@@ -176,100 +188,157 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 
   return (
-    <Screen tab preservePosition fillHeight={building}>
-      <Tabs.Screen options={tabOptions} />
-      <Text accessibilityRole="header" style={styles.heading}>Timeline</Text>
-      {isSample && <Badge>Sample data</Badge>}
-      {!building && <Text accessibilityRole="header" style={styles.hero}>{title}</Text>}
-      {!empty && build.status === 'ready' && (
-        <TimelineSummary photos={photoCount} guesses={guessCount} conflicts={tabBarBadge ?? 0} />
-      )}
-      {!building && <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />}
-      {empty ? (
-        <>
-          <Banner>Add photos or calendar entries to build a timeline.</Banner>
-          <Button onPress={() => router.push('/new-reconstruction')}>Build a timeline</Button>
-        </>
-      ) : build.status === 'building' ? (
-        <TimelineBuilding reduceMotion={reduceMotion} />
-      ) : build.status === 'error' ? (
-        <>
-          <Banner>Could not build your timeline. Your selections are still available.</Banner>
-          <Button onPress={() => {
-            setBuild({ status: 'building' });
-            setAttempt((count) => count + 1);
-          }}>Try again</Button>
-        </>
-      ) : result && (
-        <>
-          {example === 'timing' && process.env.EXPO_PUBLIC_VERIFY_MVP === '1' && (
-            <View onLayout={() => { const ms = performance.now() - Number(started); setLayoutMs((first) => first ?? ms); }}>
-              <Text style={styles.secondary}>100 prepared photos · 10 calendar entries</Text>
-              <Text style={styles.secondary}>Timeline to first layout: {layoutMs?.toFixed(1) ?? '…'} ms</Text>
-              <Text style={styles.secondary}>Inference: {result.inferenceMs.toFixed(2)} ms</Text>
-              <Text style={styles.secondary}>Bundled model load: {modelLoadMs.toFixed(2)} ms</Text>
-            </View>
-          )}
-          {result.duplicateCount > 0 && (
-            <Text style={styles.secondary}>
-              {result.duplicateCount === 1 ? '1 repeated record counted once.' : `${result.duplicateCount} repeat selections omitted.`}
-            </Text>
-          )}
-          {!isSample && (noCalendar || !records.some((record) => record.kind === 'photo')) && (
-            <View>
-              <Banner>{noCalendar ? 'Only photos are available for this timeline.' : 'Only calendar entries are available for this timeline.'}</Banner>
-              <Button onPress={() => router.dismissTo('/new-reconstruction')}>Back to sources</Button>
-            </View>
-          )}
-          {result.events.map(({ event, photos }) => (
-            <Animated.View key={event.id} layout={layout} style={styles.timelineSection}>
-              {renderRow(event)}
-              {gapAfter(event.id)}
-              {[...photos, ...(archivedByEvent.get(event.id) ?? [])]
-                .sort((a, b) => (a.photo.time.milliseconds ?? Infinity) - (b.photo.time.milliseconds ?? Infinity))
-                .map(({ photo, match }) => (
-                  <Fragment key={photo.record.id}>
-                    {renderRow(photo.record, build.status === 'ready' && build.excluded.has(photo.record.id) ? undefined
-                      : photoNote(photo, match === 'place' ? 'Place match' : 'Tentative match'), photo.time.milliseconds)}
-                    {gapAfter(photo.record.id)}
-                  </Fragment>
+    <View style={floatingStyles.screen}>
+      <Screen tab preservePosition fillHeight={building} contentStyle={!building && floatingStyles.scrollClearance}>
+        <Tabs.Screen options={tabOptions} />
+        <Text accessibilityRole="header" style={styles.heading}>Timeline</Text>
+        {isSample && <Badge>Sample data</Badge>}
+        {!building && (
+          <Animated.View entering={animateEntrance && result ? readyFade : undefined} style={{ gap: space.lg }}>
+            <Text accessibilityRole="header" style={styles.hero}>{title}</Text>
+            {!empty && build.status === 'ready' && (
+              <TimelineSummary photos={photoCount} guesses={guessCount} conflicts={tabBarBadge ?? 0} />
+            )}
+            <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />
+          </Animated.View>
+        )}
+        {empty ? (
+          <>
+            <Banner>Add photos or calendar entries to build a timeline.</Banner>
+            <Button onPress={() => {
+              beginTimelinePresentation();
+              router.push('/new-reconstruction');
+            }}>Build a timeline</Button>
+          </>
+        ) : building ? (
+          <TimelineBuilding reduceMotion={reduceMotion} />
+        ) : build.status === 'error' ? (
+          <>
+            <Banner>Could not build your timeline. Your selections are still available.</Banner>
+            <Button onPress={() => {
+              setBuild({ status: 'building' });
+              setAttempt((count) => count + 1);
+            }}>Try again</Button>
+          </>
+        ) : result && (
+          <>
+            {example === 'timing' && process.env.EXPO_PUBLIC_VERIFY_MVP === '1' && (
+              <View onLayout={() => { const ms = performance.now() - Number(started); setLayoutMs((first) => first ?? ms); }}>
+                <Text style={styles.secondary}>100 prepared photos · 10 calendar entries</Text>
+                <Text style={styles.secondary}>Timeline to first layout: {layoutMs?.toFixed(1) ?? '…'} ms</Text>
+                <Text style={styles.secondary}>Inference: {result.inferenceMs.toFixed(2)} ms</Text>
+                <Text style={styles.secondary}>Bundled model load: {modelLoadMs.toFixed(2)} ms</Text>
+              </View>
+            )}
+            {result.duplicateCount > 0 && (
+              <Text style={styles.secondary}>
+                {result.duplicateCount === 1 ? '1 repeated record counted once.' : `${result.duplicateCount} repeat selections omitted.`}
+              </Text>
+            )}
+            {!isSample && (noCalendar || !records.some((record) => record.kind === 'photo')) && (
+              <View>
+                <Banner>{noCalendar ? 'Only photos are available for this timeline.' : 'Only calendar entries are available for this timeline.'}</Banner>
+                <Button onPress={() => router.dismissTo('/new-reconstruction')}>Back to sources</Button>
+              </View>
+            )}
+            {result.events.map(({ event, photos }) => (
+              <Animated.View key={event.id} layout={layout} style={styles.timelineSection}>
+                {renderRow(event)}
+                {gapAfter(event.id)}
+                {[...photos, ...(archivedByEvent.get(event.id) ?? [])]
+                  .sort((a, b) => (a.photo.time.milliseconds ?? Infinity) - (b.photo.time.milliseconds ?? Infinity))
+                  .map(({ photo, match }) => (
+                    <Fragment key={photo.record.id}>
+                      {renderRow(photo.record, build.status === 'ready' && build.excluded.has(photo.record.id) ? undefined
+                        : photoNote(photo, match === 'place' ? 'Place match' : 'Tentative match'), photo.time.milliseconds)}
+                      {gapAfter(photo.record.id)}
+                    </Fragment>
+                  ))}
+              </Animated.View>
+            ))}
+            {archived.size > 0 && (
+              <Animated.View layout={layout} style={styles.timelineSection}>
+                <Text accessibilityRole="header" style={styles.heading}>Excluded sources</Text>
+                {[...archived.values()].map((record) => renderRow(record))}
+              </Animated.View>
+            )}
+            {result.allDay.length > 0 && (
+              <Animated.View layout={layout} style={styles.timelineSection}>
+                <Text accessibilityRole="header" style={styles.heading}>All-day plans</Text>
+                {result.allDay.map((event) => renderRow(event))}
+              </Animated.View>
+            )}
+            {result.unassigned.length > 0 && (
+              <Animated.View layout={layout} style={styles.timelineSection}>
+                <Text accessibilityRole="header" style={styles.heading}>Unassigned</Text>
+                {result.unassigned.map((photo) => renderRow(photo.record, photoNote(photo), photo.time.milliseconds))}
+              </Animated.View>
+            )}
+            {result.uncertain.length > 0 && (
+              <Animated.View layout={layout} style={styles.timelineSection}>
+                <Text accessibilityRole="header" style={styles.heading}>Uncertain</Text>
+                {result.uncertain.map(({ record, photo, candidates }) => renderRow(
+                  record,
+                  photoNote(photo, candidates.length > 0
+                    ? 'Could fit ' + candidates.map((event) => event.title).join(' or ')
+                    : 'Time unavailable'),
+                  photo?.time.milliseconds,
                 ))}
-            </Animated.View>
-          ))}
-          {archived.size > 0 && (
-            <Animated.View layout={layout} style={styles.timelineSection}>
-              <Text accessibilityRole="header" style={styles.heading}>Excluded sources</Text>
-              {[...archived.values()].map((record) => renderRow(record))}
-            </Animated.View>
-          )}
-          {result.allDay.length > 0 && (
-            <Animated.View layout={layout} style={styles.timelineSection}>
-              <Text accessibilityRole="header" style={styles.heading}>All-day plans</Text>
-              {result.allDay.map((event) => renderRow(event))}
-            </Animated.View>
-          )}
-          {result.unassigned.length > 0 && (
-            <Animated.View layout={layout} style={styles.timelineSection}>
-              <Text accessibilityRole="header" style={styles.heading}>Unassigned</Text>
-              {result.unassigned.map((photo) => renderRow(photo.record, photoNote(photo), photo.time.milliseconds))}
-            </Animated.View>
-          )}
-          {result.uncertain.length > 0 && (
-            <Animated.View layout={layout} style={styles.timelineSection}>
-              <Text accessibilityRole="header" style={styles.heading}>Uncertain</Text>
-              {result.uncertain.map(({ record, photo, candidates }) => renderRow(
-                record,
-                photoNote(photo, candidates.length > 0
-                  ? 'Could fit ' + candidates.map((event) => event.title).join(' or ')
-                  : 'Time unavailable'),
-                photo?.time.milliseconds,
-              ))}
-            </Animated.View>
-          )}
-        </>
+              </Animated.View>
+            )}
+          </>
+        )}
+      </Screen>
+      {!building && (
+        <PressableScale accessibilityRole="button" accessibilityLabel="New timeline"
+          onPress={startNewReconstruction}
+          containerStyle={[floatingStyles.position, {
+            bottom: insets.bottom + tabBarHeight + actionGap,
+            right: insets.right + actionGap,
+          }]}
+          style={({ pressed }) => [floatingStyles.button, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
+          <Plus size={26} color={colors.onAccent} accessible={false} />
+        </PressableScale>
       )}
-    </Screen>
+    </View>
   );
+}
+
+const floatingStyles = StyleSheet.create({
+  screen: { flex: 1 },
+  scrollClearance: { paddingBottom: tabBarHeight + actionGap + actionSize + space.sm },
+  position: { position: 'absolute' },
+  button: {
+    width: actionSize, height: actionSize, borderRadius: actionSize / 2,
+    alignItems: 'center', justifyContent: 'center',
+  },
+});
+
+function initialRowEntrances(
+  result: Timeline,
+  gapsAfter: ReadonlyMap<string, Transition>,
+) {
+  const entries = new Map<string, (typeof rowEntrances)[number]>();
+  function add(id: string) {
+    if (entries.size < rowEntrances.length) entries.set(id, rowEntrances[entries.size]);
+  }
+
+  for (const { event, photos } of result.events) {
+    if (entries.size >= rowEntrances.length) break;
+    add(event.id);
+    const openingGap = gapsAfter.get(event.id);
+    if (openingGap) add(openingGap.id);
+    for (const { photo } of photos) {
+      if (entries.size >= rowEntrances.length) break;
+      add(photo.record.id);
+      const gap = gapsAfter.get(photo.record.id);
+      if (gap) add(gap.id);
+    }
+  }
+  for (const event of result.allDay) add(event.id);
+  for (const { record } of result.unassigned) add(record.id);
+  for (const { record } of result.uncertain) add(record.id);
+  return entries;
 }
 
 function photoNote(

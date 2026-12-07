@@ -1,13 +1,14 @@
 import { Image } from 'expo-image';
 import { Calendar, ChevronRight, EyeOff, Image as ImageIcon, Route, TriangleAlert, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { ReduceMotion, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/theme-context';
 
 import Svg, { Circle, Line } from 'react-native-svg';
 
+import { PressableScale } from './pressable-scale';
 import { displayLabel, displayTitle, plainReason } from './display-text';
 
 import type { Conflict } from '@/reconstruction/conflicts';
@@ -17,11 +18,11 @@ import { cardRadius, fontSize, space, touchTarget, type StatusTone } from '@/the
 export const tabSlotHeight = 56;
 export const tabBarBorderWidth = 1;
 
-export function Screen({ children, tab = false, fillHeight = false, preservePosition = false }: { children: ReactNode; tab?: boolean; fillHeight?: boolean; preservePosition?: boolean }) {
+export function Screen({ children, tab = false, fillHeight = false, preservePosition = false, contentStyle }: { children: ReactNode; tab?: boolean; fillHeight?: boolean; preservePosition?: boolean; contentStyle?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   return (
     <SafeAreaView style={styles.screen} edges={tab ? ['top', 'bottom'] : ['bottom']}>
-      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage, fillHeight && styles.fillHeight]}>{children}</ScrollView>
+      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage, fillHeight && styles.fillHeight, contentStyle]}>{children}</ScrollView>
     </SafeAreaView>
   );
 }
@@ -60,12 +61,12 @@ export function SourceCard({ title, description, icon: Icon, onPress, children }
 
   if (!onPress) return <View style={styles.card}>{content}</View>;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       {content}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -127,22 +128,22 @@ export function OutlineAction({ label, onPress }: { label: string; onPress: () =
   );
 }
 
+function fadeRowHighlight() {
+  'worklet';
+  return {
+    initialValues: { opacity: 1 },
+    animations: { opacity: withTiming(0, { duration: 300, reduceMotion: ReduceMotion.Never }) },
+  };
+}
+
 function RowHighlight({ animate }: { animate: boolean }) {
   const { status } = useAppTheme();
-  const opacity = useSharedValue(1);
-
-  useEffect(() => {
-    if (animate) opacity.set(withTiming(0, { duration: 1200, reduceMotion: ReduceMotion.Never }));
-    return () => cancelAnimation(opacity);
-  }, [animate, opacity]);
-
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   const style = [StyleSheet.absoluteFill, {
     backgroundColor: status.evidence.background, borderRadius: cardRadius,
   }];
 
   if (!animate) return <View pointerEvents="none" style={style} />;
-  return <Animated.View pointerEvents="none" style={[style, fade]} />;
+  return <Animated.View pointerEvents="none" entering={fadeRowHighlight} style={style} />;
 }
 
 type RowHighlightKind = 'exclude' | 'restore' | 'static';
@@ -157,7 +158,7 @@ export function PathRow({ kind, onPress, children, thumbnail, highlight }: {
   const dashed = kind === 'inferred' || kind === 'excluded';
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}
+    <PressableScale accessibilityRole="button" onPress={onPress}
       style={({ pressed }) => [styles.pathRow, pressed && styles.pressed]}>
       <View style={styles.rail}>
         <View style={styles.connector}>
@@ -176,7 +177,7 @@ export function PathRow({ kind, onPress, children, thumbnail, highlight }: {
         <View style={styles.fill}>{children}</View>
         {thumbnail}
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

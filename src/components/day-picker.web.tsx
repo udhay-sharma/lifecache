@@ -25,7 +25,9 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
       }}
       onChange={({ currentTarget }) => {
         const [year, month, day] = currentTarget.value.split('-').map(Number);
-        if (year && month && day) onChange(new Date(year, month - 1, day));
+        if (year && month && day) {
+          onChange(new Date(year, month - 1, day));
+        }
       }}
     />
   );
