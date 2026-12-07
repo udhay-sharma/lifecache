@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Lock, Route } from 'lucide-react-native';
 import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
@@ -9,6 +8,7 @@ import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 import { homeEntranceClaim, useAppMotion } from '@/app-motion';
 import { useAppTheme } from '@/theme-context';
 
+import { DayRingHero } from '@/components/day-ring-hero';
 import { PressableScale } from '@/components/pressable-scale';
 import { Badge, Screen, useStyles } from '@/components/lifecache-ui';
 import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
@@ -40,12 +40,8 @@ export default function HomeScreen() {
         </View>
         <Text style={homeStyles.wordmarkText}>LifeCache</Text>
       </View>
-      <Animated.View entering={entering?.[0]} style={homeStyles.collage} pointerEvents="none"
-        accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Image source={require('../../../assets/sample/station-square.png')} contentFit="cover"
-          style={[homeStyles.tile, homeStyles.stationTile]} />
-        <Image source={require('../../../assets/sample/market-square.png')} contentFit="cover"
-          style={[homeStyles.tile, homeStyles.marketTile]} />
+      <Animated.View entering={entering?.[0]}>
+        <DayRingHero />
       </Animated.View>
       <Animated.View entering={entering?.[1]} style={homeStyles.intro}>
         <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={homeStyles.headline}>
@@ -101,9 +97,6 @@ export default function HomeScreen() {
 
 const staticStyles = StyleSheet.create({
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  collage: { height: 130 },
-  stationTile: { top: 14, left: '2%', transform: [{ rotate: '-5deg' }] },
-  marketTile: { top: 8, right: '2%', transform: [{ rotate: '4deg' }] },
   intro: { gap: space.sm },
   actions: { gap: space.sm },
   pill: {
@@ -128,10 +121,6 @@ function useHomeStyles() {
         alignItems: 'center', justifyContent: 'center',
       },
       wordmarkText: { color: colors.text, fontSize: fontSize.title, fontWeight: '600', flexShrink: 1 },
-      tile: {
-        position: 'absolute', width: '53%', height: 104, borderRadius: 16,
-        backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
-      },
       headline: { color: colors.text, fontSize: 34, lineHeight: 38, fontWeight: '600' },
       accent: { color: colors.accent },
       secondary: { color: colors.secondary, fontSize: fontSize.secondary },

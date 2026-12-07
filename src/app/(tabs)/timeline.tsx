@@ -1,9 +1,9 @@
 import { Tabs, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { Plus } from 'lucide-react-native';
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated as NativeAnimated, BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
-import Animated, { FadeIn, FadeInDown, LinearTransition, ReduceMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition, ReduceMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppMotion } from '@/app-motion';
@@ -22,7 +22,6 @@ import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records
 import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
 import { describeChanges, type SourceChange, type Timeline } from '@/reconstruction/exclusions';
-import type { Transition } from '@/reconstruction/inference';
 import type { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
 import { modelLoadMs } from '@/reconstruction/transition-model';
@@ -35,8 +34,7 @@ const actionGap = space.lg;
 const tabBarHeight = tabSlotHeight + tabBarBorderWidth;
 const rowTransition = LinearTransition.duration(250).reduceMotion(ReduceMotion.Never);
 const readyFade = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
-const rowEntrances = Array.from({ length: 8 }, (_, index) =>
-  FadeInDown.duration(200).delay(index * 50).reduceMotion(ReduceMotion.Never));
+const entranceRowLimit = 6;
 
 type BuildState =
   | { status: 'building' | 'error' }
@@ -112,12 +110,17 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const confidenceByRecord = result ? explainGrouping(result) : undefined;
 
   const gapsAfter = new Map([...(result?.gaps.values() ?? [])].map((gap) => [gap.photos[0]?.id ?? gap.eventId, gap]));
-  const entranceById = animateEntrance && result ? initialRowEntrances(result, gapsAfter) : undefined;
+  const building = records.length > 0 && (build.status === 'building' || (build.status === 'ready' && !focused && !presented));
+  const { viewport, registerRow } = useTimelineRowEntrance(
+    focused, !!result && !building && records.length > 0, change, reduceMotion, insets.top, insets.bottom,
+  );
   function gapAfter(recordId: string) {
     const gap = gapsAfter.get(recordId);
     return gap ? (
-      <Animated.View layout={layout} entering={entranceById?.get(gap.id)}>
-        <TransitionItem gap={gap} sample={isSample} />
+      <Animated.View layout={layout}>
+        <TimelineEntranceRow id={gap.id} register={registerRow}>
+          <TransitionItem gap={gap} sample={isSample} />
+        </TimelineEntranceRow>
       </Animated.View>
     ) : null;
   }
@@ -138,17 +141,19 @@ function TimelineContent({ example, started }: { example?: string; started?: str
     const changed = completedChange?.id === record.id;
     const highlight = changed ? reduceMotion ? 'static' : excluded ? 'exclude' : 'restore' : undefined;
     return (
-      <Animated.View key={record.id} layout={layout} entering={entranceById?.get(record.id)} style={styles.timelineSection}>
-        <TimelineRow
-          excluded={excluded}
-          highlight={highlight}
-          record={record}
-          time={time}
-          association={association}
-          flags={result?.flags.get(record.id)}
-          reason={excluded ? 'Available to inspect and restore.' : (confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
-          onPress={() => openSource(record.id)}
-        />
+      <Animated.View key={record.id} layout={layout} style={styles.timelineSection}>
+        <TimelineEntranceRow id={record.id} register={registerRow}>
+          <TimelineRow
+            excluded={excluded}
+            highlight={highlight}
+            record={record}
+            time={time}
+            association={association}
+            flags={result?.flags.get(record.id)}
+            reason={excluded ? 'Available to inspect and restore.' : (confidenceByRecord?.get(record.id) ?? explainRecord(record)).reason}
+            onPress={() => openSource(record.id)}
+          />
+        </TimelineEntranceRow>
         {build.status === 'ready' && changed && (
           <ReconstructionChange key={excluded ? 'excluded' : 'restored'} record={record} excluded={excluded}
             excludedCount={excludedCounts[record.kind]} changes={build.changes} records={records}
@@ -163,7 +168,6 @@ function TimelineContent({ example, started }: { example?: string; started?: str
 
   const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : example === 'timing' ? '100-photo example' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
-  const building = !empty && (build.status === 'building' || (build.status === 'ready' && !focused && !presented));
   const tabBarBadge = empty ? undefined : result?.flags.size || undefined;
   const photoCount = result ? result.events.reduce((count, event) => count + event.photos.length, 0)
     + result.unassigned.length + result.uncertain.filter(({ record }) => record.kind === 'photo').length : 0;
@@ -188,7 +192,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 
   return (
-    <View style={floatingStyles.screen}>
+    <View ref={viewport} collapsable={false} style={floatingStyles.screen}>
       <Screen tab preservePosition fillHeight={building} contentStyle={!building && floatingStyles.scrollClearance}>
         <Tabs.Screen options={tabOptions} />
         <Text accessibilityRole="header" style={styles.heading}>Timeline</Text>
@@ -321,31 +325,97 @@ const floatingStyles = StyleSheet.create({
   },
 });
 
-function initialRowEntrances(
-  result: Timeline,
-  gapsAfter: ReadonlyMap<string, Transition>,
-) {
-  const entries = new Map<string, (typeof rowEntrances)[number]>();
-  function add(id: string) {
-    if (entries.size < rowEntrances.length) entries.set(id, rowEntrances[entries.size]);
-  }
+type TimelineViewRef = ComponentRef<typeof View>;
+type EntranceRow = { view: TimelineViewRef; progress: NativeAnimated.Value };
+type RegisterRow = (id: string, view: TimelineViewRef | null, progress: NativeAnimated.Value) => void;
 
-  for (const { event, photos } of result.events) {
-    if (entries.size >= rowEntrances.length) break;
-    add(event.id);
-    const openingGap = gapsAfter.get(event.id);
-    if (openingGap) add(openingGap.id);
-    for (const { photo } of photos) {
-      if (entries.size >= rowEntrances.length) break;
-      add(photo.record.id);
-      const gap = gapsAfter.get(photo.record.id);
-      if (gap) add(gap.id);
+function useTimelineRowEntrance(
+  focused: boolean, ready: boolean, change: SourceChange | undefined, reduceMotion: boolean,
+  topInset: number, bottomInset: number,
+) {
+  const viewport = useRef<TimelineViewRef>(null);
+  const rows = useRef(new Map<string, EntranceRow>());
+  const playedForFocus = useRef(false);
+  const lastFocusedChange = useRef(change);
+
+  const registerRow = useCallback<RegisterRow>((id, view, progress) => {
+    if (view) rows.current.set(id, { view, progress });
+    else rows.current.delete(id);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!focused) {
+      playedForFocus.current = false;
+      return;
     }
-  }
-  for (const event of result.allDay) add(event.id);
-  for (const { record } of result.unassigned) add(record.id);
-  for (const { record } of result.uncertain) add(record.id);
-  return entries;
+
+    // Returning from Item Details after Exclude or Restore uses the existing layout transition.
+    if (change !== lastFocusedChange.current) {
+      lastFocusedChange.current = change;
+      playedForFocus.current = true;
+    }
+    if (!ready || playedForFocus.current) return;
+    playedForFocus.current = true;
+    if (reduceMotion) return;
+
+    let cancelled = false;
+    let selected: EntranceRow[] = [];
+    let animation: NativeAnimated.CompositeAnimation | undefined;
+
+    const screen = viewport.current;
+    if (!screen) return;
+    const measurements = [...rows.current.values()].map(async (row) => ({
+      row, ...await measureVerticalBounds(row.view),
+    }));
+    void Promise.all([
+      AccessibilityInfo.isReduceMotionEnabled(),
+      measureVerticalBounds(screen),
+      Promise.all(measurements),
+    ]).then(([enabled, bounds, measured]) => {
+      if (cancelled || enabled) return;
+      const top = bounds.top + topInset;
+      const bottom = bounds.bottom - bottomInset - tabBarHeight;
+
+      selected = measured
+        .filter((row) => row.bottom > top && row.top < bottom && row.bottom > row.top)
+        .sort((a, b) => a.top - b.top)
+        .slice(0, entranceRowLimit)
+        .map(({ row }) => row);
+      if (!selected.length) return;
+
+      for (const { progress } of selected) progress.setValue(0);
+      animation = NativeAnimated.parallel(selected.map(({ progress }, index) =>
+        NativeAnimated.timing(progress, { toValue: 1, duration: 250, delay: index * 40, useNativeDriver: true, isInteraction: false }),
+      ));
+      animation.start();
+    }).catch(() => {});
+
+    return () => {
+      cancelled = true;
+      animation?.stop();
+      for (const { progress } of selected) progress.setValue(1);
+    };
+  }, [focused, ready, change, reduceMotion, topInset, bottomInset]);
+
+  return { viewport, registerRow };
+}
+
+function measureVerticalBounds(view: TimelineViewRef) {
+  return new Promise<{ top: number; bottom: number }>((resolve) => {
+    view.measureInWindow((_x, y, _width, height) => resolve({ top: y, bottom: y + height }));
+  });
+}
+
+function TimelineEntranceRow({ id, register, children }: {
+  id: string; register: RegisterRow; children: ReactNode;
+}) {
+  const [progress] = useState(() => new NativeAnimated.Value(1));
+  const style = useMemo(() => ({
+    opacity: progress,
+    transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+  }), [progress]);
+  const attach = useCallback((view: TimelineViewRef | null) => register(id, view, progress), [id, register, progress]);
+  return <NativeAnimated.View ref={attach} collapsable={false} style={style}>{children}</NativeAnimated.View>;
 }
 
 function photoNote(
