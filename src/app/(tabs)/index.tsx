@@ -1,14 +1,15 @@
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { CalendarPlus, Images } from 'lucide-react-native';
-import { Text, View } from 'react-native';
-import { Button, Card } from 'react-native-paper';
+import { Lock, Route } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Button } from 'react-native-paper';
 
 import { Badge, Screen, styles } from '@/components/lifecache-ui';
 import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
 import { loadSampleDay, reconstructionCases } from '@/reconstruction/sample';
 import { verificationDay } from '@/reconstruction/verification-day';
 import { useSession } from '@/reconstruction/session';
-import { colors } from '@/theme';
+import { colors, fontSize, space } from '@/theme';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -16,35 +17,43 @@ export default function HomeScreen() {
   const { dispatch } = useSession();
 
   return (
-    <Screen tab>
-      <Text style={styles.heading}>LifeCache</Text>
-      <View style={styles.heroGroup}>
-        <Text accessibilityRole="header" style={styles.hero}>Reconstruct a day</Text>
-        <Text style={styles.secondary}>Piece together what happened from your calendar and photos.</Text>
+    <Screen tab fillHeight>
+      <View style={homeStyles.wordmark}>
+        <View style={homeStyles.mark} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <Route size={18} color={colors.onAccent} />
+        </View>
+        <Text style={homeStyles.wordmarkText}>LifeCache</Text>
       </View>
-      <Button
-        mode="contained"
-        icon={({ size, color }) => <CalendarPlus size={size} color={color} />}
-        style={styles.button}
-        contentStyle={styles.buttonContent}
-        onPress={start}>
-        New reconstruction
-      </Button>
-      <Card
-        mode="outlined"
-        style={styles.button}
-        accessibilityRole="button"
-        accessibilityLabel="Try an example day"
-        onPress={() => {
-          dispatch({ type: 'start', mode: 'sample', ...loadSampleDay() });
-          router.navigate('/timeline');
-        }}>
-        <Card.Title title="Try an example day" left={({ size }) => <Images size={size} color={colors.accent} />} />
-        <Card.Content style={styles.fill}>
-          <Text style={styles.secondary}>See how photos and calendar entries can tell the story of a day.</Text>
-          <Badge>Sample data</Badge>
-        </Card.Content>
-      </Card>
+      <View style={homeStyles.collage} pointerEvents="none"
+        accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Image source={require('../../../assets/sample/station-square.png')} contentFit="cover"
+          style={[homeStyles.tile, homeStyles.stationTile]} />
+        <Image source={require('../../../assets/sample/market-square.png')} contentFit="cover"
+          style={[homeStyles.tile, homeStyles.marketTile]} />
+      </View>
+      <View style={homeStyles.intro}>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={homeStyles.headline}>
+          {'Reconstruct\n'}<Text style={homeStyles.accent}>a day.</Text>
+        </Text>
+        <Text style={homeStyles.secondary}>From your calendar and photos, on this phone.</Text>
+      </View>
+      <View style={homeStyles.actions}>
+        <Pressable accessibilityRole="button" onPress={start}
+          style={({ pressed }) => [homeStyles.pill, homeStyles.primary, pressed && styles.pressed]}>
+          <Text style={[homeStyles.buttonLabel, homeStyles.primaryLabel]}>New reconstruction</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [homeStyles.pill, homeStyles.outlined, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Try an example day"
+          onPress={() => {
+            dispatch({ type: 'start', mode: 'sample', ...loadSampleDay() });
+            router.navigate('/timeline');
+          }}>
+          <Text style={homeStyles.buttonLabel}>Try an example day</Text>
+          <View style={homeStyles.chip}><Badge>Sample data</Badge></View>
+        </Pressable>
+      </View>
       {process.env.EXPO_PUBLIC_VERIFY_MVP === '1' && <Button onPress={() => {
         const records = verificationDay();
         const started = performance.now();
@@ -58,7 +67,45 @@ export default function HomeScreen() {
           router.navigate({ pathname: '/timeline', params: { example: 'conflicts' } });
         }}>Try conflict examples</Button>
       )}
-      <Text style={styles.secondary}>Processed on this device</Text>
+      <View style={homeStyles.footer}>
+        <Lock size={16} color={colors.secondary} accessible={false} />
+        <Text style={[homeStyles.secondary, homeStyles.footerText]}>Nothing leaves this device</Text>
+      </View>
     </Screen>
   );
 }
+
+const homeStyles = StyleSheet.create({
+  wordmark: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  mark: {
+    width: 30, height: 30, borderRadius: space.sm, backgroundColor: colors.accent,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  wordmarkText: { color: colors.text, fontSize: fontSize.title, fontWeight: '600', flexShrink: 1 },
+  collage: { height: 130 },
+  tile: {
+    position: 'absolute', width: '53%', height: 104, borderRadius: 16,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+  },
+  stationTile: { top: 14, left: '2%', transform: [{ rotate: '-5deg' }] },
+  marketTile: { top: 8, right: '2%', transform: [{ rotate: '4deg' }] },
+  intro: { gap: space.sm },
+  headline: { color: colors.text, fontSize: 34, lineHeight: 38, fontWeight: '600' },
+  accent: { color: colors.accent },
+  secondary: { color: colors.secondary, fontSize: fontSize.secondary },
+  actions: { gap: space.sm },
+  pill: {
+    minHeight: 52, borderRadius: 999, paddingVertical: space.md, paddingHorizontal: space.lg,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+  },
+  primary: { backgroundColor: colors.accent },
+  primaryLabel: { color: colors.onAccent, textAlign: 'center' },
+  outlined: { borderWidth: 1, borderColor: colors.border, justifyContent: 'space-between', gap: space.sm },
+  buttonLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', flexShrink: 1 },
+  chip: { maxWidth: '45%', flexShrink: 1 },
+  footer: {
+    marginTop: 'auto', paddingTop: space.sm, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'center', gap: space.sm,
+  },
+  footerText: { flexShrink: 1 },
+});

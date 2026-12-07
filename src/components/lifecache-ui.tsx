@@ -13,10 +13,10 @@ import { cardRadius, colors, fontSize, space, status, touchTarget } from '@/them
 export const tabSlotHeight = 56;
 export const tabBarBorderWidth = 1;
 
-export function Screen({ children, tab = false, preservePosition = false }: { children: ReactNode; tab?: boolean; preservePosition?: boolean }) {
+export function Screen({ children, tab = false, fillHeight = false, preservePosition = false }: { children: ReactNode; tab?: boolean; fillHeight?: boolean; preservePosition?: boolean }) {
   return (
     <SafeAreaView style={styles.screen} edges={tab ? ['top', 'bottom'] : ['bottom']}>
-      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage]}>{children}</ScrollView>
+      <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage, fillHeight && styles.fillHeight]}>{children}</ScrollView>
     </SafeAreaView>
   );
 }
@@ -172,6 +172,7 @@ export function TimelineRow({
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   page: { padding: space.xl, gap: space.lg, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  fillHeight: { flexGrow: 1 },
   tabPage: { paddingBottom: tabSlotHeight + tabBarBorderWidth + space.sm },
   hero: { fontSize: fontSize.hero, fontWeight: '500', color: colors.text },
   heading: { fontSize: fontSize.title, fontWeight: '500', color: colors.text },

@@ -89,10 +89,10 @@ export default function ItemDetailsScreen() {
         )}
       </SourceCard>
       {!scheduled && state.mode === 'personal' && ['assumed', 'corrected'].includes(alignPhotoTime(record).status) && (
-        <PhotoOffset key={record.id} value={record.selectedOffset}
+        <PhotoOffset key={'offset:' + record.id} value={record.selectedOffset}
           onChange={(offset) => dispatch({ type: 'correctOffset', id: record.id, offset })} />
       )}
-      {!scheduled && state.mode === 'personal' && <PhotoPlaceDetails key={record.id} photo={record} />}
+      {!scheduled && state.mode === 'personal' && <PhotoPlaceDetails key={'place:' + record.id} photo={record} />}
       <Text accessibilityRole="header" style={styles.heading}>Why?</Text>
       <SourceConfidence claim={scheduled ? 'Scheduled time' : 'Capture time'} explanation={sourceConfidence} />
       {association && (
