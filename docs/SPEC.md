@@ -344,14 +344,13 @@ Follow the submission portal's five-section order, then add its **App Developmen
 ## Parking Lot
 
 - Existing voice notes with trustworthy capture times.
-- Additional document imports, export, dark mode, and haptics (installed, not required).
+- Additional document imports and export.
 - **Confirm or reject an inference.** Record the user's response with its own provenance. A confirmed item displays **User confirmed**.
 
 ### After the hackathon
 
 - Publish a privacy policy at a public link.
 - Prepare store screenshots.
-- Add a dark theme.
 - Plan for the Google Play closed-test requirement for new personal developer accounts. [Play Console testing requirements](https://support.google.com/googleplay/android-developer/answer/14151465)
 
 ## Change Log
@@ -366,3 +365,4 @@ Follow the submission portal's five-section order, then add its **App Developmen
 | 2026-12-02 | Synced the spec with the revised build plan. Made Exclude/Restore a demo requirement, adopted rules-first inference, scheduled the two-path GPS test, and scoped reusable place labels to the current session. Added time-zone correction, duplicate and speed-conflict rules, timeline explanations, visual design, privacy polish, and submission checks. | Make the core reconstruction behavior testable and align the demo and optional polish with the build schedule. |
 | 2026-12-02 | Added the Item Details presentation fallback and session-only place naming, dated the AD-05 check that determines whether Phase 3.5 is required, and clarified haptics scope. | Keep the native UI and inference work tied to the phone test and the challenge wording. |
 | 2026-12-02 | Specified Paper styling and custom components, moved the motion choice to Phase 1.1, added UI copy rules and optional motion polish, linked the screen reference, and listed post-hackathon work. | Keep the MVP and the later polish clear before the first Android build. |
+| 2026-12-07 | Recorded Phase 5 delivery of Mocha dark and Teal light, System / Light / Dark in Settings, four equal labelled navigation items, confirmation haptics, and Delete local data. Removed dark mode and haptics from deferred work. | Align the release scope with the implemented app. |

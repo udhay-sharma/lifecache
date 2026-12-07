@@ -46,3 +46,9 @@ example
 /design/
 # Personal progress checklist
 /docs/PROGRESS.local.md
+
+# Office lock files
+~$*
+
+# Local Claude settings
+/.claude/settings.json
