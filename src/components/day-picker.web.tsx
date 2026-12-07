@@ -1,4 +1,4 @@
-import { cardRadius, space, touchTarget } from '@/theme';
+import { cardRadius, space } from '@/theme';
 import { useAppTheme } from '@/theme-context';
 import { type DayPickerProps, formatDay } from '@/reconstruction/dates';
 
@@ -14,7 +14,9 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
       value={value.getFullYear() + '-' + month + '-' + day}
       style={{
         colorScheme: scheme,
-        minHeight: touchTarget,
+        width: '100%',
+        boxSizing: 'border-box',
+        minHeight: 52,
         borderRadius: cardRadius,
         border: '1px solid ' + colors.border,
         backgroundColor: colors.surface,

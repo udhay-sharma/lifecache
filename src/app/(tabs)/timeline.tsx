@@ -1,11 +1,12 @@
 import { Tabs, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Platform, Text, View } from 'react-native';
-import { ActivityIndicator, Button } from 'react-native-paper';
+import { Button } from 'react-native-paper';
 import Animated, { LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
 import { light } from '@/haptics';
 import { plainReason } from '@/components/display-text';
+import { TimelineBuilding } from '@/components/timeline-building';
 import { TimelineGuide, TimelineSummary } from '@/components/timeline-intro';
 import { TransitionItem } from '@/components/transition-item';
 import { ReconstructionChange } from '@/components/reconstruction-change';
@@ -150,6 +151,7 @@ function TimelineContent({ example, started }: { example?: string; started?: str
 
   const title = isSample ? (example === 'conflicts' ? 'Conflict examples' : example === 'timing' ? '100-photo example' : sampleDay.title) : formatDay(state.day);
   const empty = records.length === 0;
+  const building = !empty && build.status === 'building';
   const tabBarBadge = empty ? undefined : result?.flags.size || undefined;
   const photoCount = result ? result.events.reduce((count, event) => count + event.photos.length, 0)
     + result.unassigned.length + result.uncertain.filter(({ record }) => record.kind === 'photo').length : 0;
@@ -174,27 +176,22 @@ function TimelineContent({ example, started }: { example?: string; started?: str
   const noCalendar = result && result.events.length === 0 && result.allDay.length === 0;
 
   return (
-    <Screen tab preservePosition>
+    <Screen tab preservePosition fillHeight={building}>
       <Tabs.Screen options={tabOptions} />
       <Text accessibilityRole="header" style={styles.heading}>Timeline</Text>
       {isSample && <Badge>Sample data</Badge>}
-      <Text accessibilityRole="header" style={styles.hero}>
-        {build.status === 'building' && !empty ? 'Building your timeline' : title}
-      </Text>
+      {!building && <Text accessibilityRole="header" style={styles.hero}>{title}</Text>}
       {!empty && build.status === 'ready' && (
         <TimelineSummary photos={photoCount} guesses={guessCount} conflicts={tabBarBadge ?? 0} />
       )}
-      <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />
+      {!building && <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />}
       {empty ? (
         <>
           <Banner>Add photos or calendar entries to build a timeline.</Banner>
           <Button onPress={() => router.push('/new-reconstruction')}>Build a timeline</Button>
         </>
       ) : build.status === 'building' ? (
-        <View style={styles.cardTop} accessibilityLiveRegion="polite">
-          <ActivityIndicator />
-          <Text style={styles.secondary}>Aligning times and grouping events…</Text>
-        </View>
+        <TimelineBuilding reduceMotion={reduceMotion} />
       ) : build.status === 'error' ? (
         <>
           <Banner>Could not build your timeline. Your selections are still available.</Banner>

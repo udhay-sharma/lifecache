@@ -1,15 +1,15 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { CalendarDays, Camera, ChevronRight } from 'lucide-react-native';
-import { useMemo, useEffect, useRef, useState } from 'react';
+import { CalendarDays, Camera, ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { useAppTheme } from '@/theme-context';
 
-import { photoTimeTitle, plainReason } from '@/components/display-text';
+import { displayLabel, displayTitle, photoTimeTitle, plainReason } from '@/components/display-text';
 import { DayPicker } from '@/components/day-picker';
 import { GroupingPreview } from '@/components/grouping-preview';
-import { Banner, Screen, SourceCard, useStyles } from '@/components/lifecache-ui';
+import { Badge, Banner, Screen, useStyles } from '@/components/lifecache-ui';
 import { LibraryPhotoPicker } from '@/components/library-photo-picker';
 import { PhotoSourceComparison } from '@/components/photo-source-comparison';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
@@ -37,7 +37,7 @@ function calendarDescription(status: CalendarStatus, count: number) {
 
 export default function NewReconstructionScreen() {
   const { colors } = useAppTheme();
-  const calendarStyles = useCalendarStyles();
+  const sourceStyles = useSourceStyles();
   const styles = useStyles();
   const { state, dispatch } = useSession();
   const router = useRouter();
@@ -126,87 +126,108 @@ export default function NewReconstructionScreen() {
     }
   }
 
+  const photoPreviews = photoRecords.filter((record) => record.image).slice(0, 4);
+
   return (
     <Screen>
-      <Text style={styles.secondary}>Day</Text>
-      <DayPicker value={state.day} onChange={selectDay} />
-      <Text style={styles.secondary}>Sources</Text>
-      <View accessibilityLiveRegion="polite" style={calendarStyles.group}>
-        <SourceCard
-          title="Calendar"
-          description={calendarDescription(calendarStatus, calendarRecords.length)}
-          icon={CalendarDays}
-          onPress={calendarStatus === 'loading' ? undefined : importCalendar}>
-          {calendarStatus === 'loading' && <ActivityIndicator accessibilityLabel="Reading calendar entries" />}
-        </SourceCard>
-        {calendarStatus === 'settings' && (
-          <Button
-            onPress={() => {
-              void Linking.openSettings().catch(() => setMessage('Open LifeCache permissions in Android Settings.'));
-            }}>
-            Open Settings
-          </Button>
-        )}
-        {calendarRecords.length > 0 && ['denied', 'settings', 'error'].includes(calendarStatus) && (
-          <Banner>Showing the entries from your last successful import.</Banner>
-        )}
-        {calendarRecords.length > 0 && (
-          <View style={styles.card}>
-            {calendarRecords.map((record) => (
-              <Pressable
-                key={record.id}
-                accessibilityRole="button"
-                accessibilityLabel={'Open ' + record.title}
-                onPress={() => openSource(record.id)}
-                style={[calendarStyles.entry, styles.cardTop]}>
-                <View style={styles.fill}>
-                  <Text style={styles.cardTitle}>{record.title}</Text>
-                  <Text style={styles.secondary}>{calendarTimeLabel(record)}</Text>
-                  {record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
-                </View>
-                <ChevronRight size={20} color={colors.secondary} />
-              </Pressable>
-            ))}
-          </View>
-        )}
+      <Text accessibilityRole="header" style={[styles.hero, sourceStyles.headline]}>
+        {displayLabel('Pick a day,')}{'\n'}<Text style={sourceStyles.accent}>{displayLabel('add sources.')}</Text>
+      </Text>
+      <View style={styles.timelineSection}>
+        <Text style={styles.secondary}>{displayLabel('Day')}</Text>
+        <DayPicker value={state.day} onChange={selectDay} />
       </View>
-      <View accessibilityLiveRegion="polite" style={calendarStyles.group}>
-        <SourceCard
-          title="Photos"
-          description={isPicking ? 'Choosing photos…' : photoRecords.length > 0
-            ? photoRecords.length + ' selected · Tap to change'
-            : 'No photos selected · Tap to choose'}
-          icon={Camera}
-          onPress={isPicking ? undefined : importPhotos}
-        />
-        {photoError && <Banner>Could not open your photos. Tap Photos to try again.</Banner>}
-        {photoRecords.length > 0 && (
-          <View style={styles.card}>
-            {photoRecords.map((record) => {
-              const title = photoTimeTitle(record);
-              return (
+      <View style={styles.timelineSection}>
+        <Text style={styles.secondary}>{displayLabel('Sources')}</Text>
+        <View accessibilityLiveRegion="polite" style={styles.card}>
+          <SourceHeader
+            title={displayLabel('Calendar')}
+            description={plainReason(calendarDescription(calendarStatus, calendarRecords.length))}
+            icon={CalendarDays}
+            onPress={calendarStatus === 'loading' ? undefined : importCalendar}
+            trailing={calendarStatus === 'ready'
+              ? <Badge tone="evidence">{displayLabel('Allowed')}</Badge>
+              : calendarStatus === 'loading'
+                ? <ActivityIndicator accessibilityLabel="Reading calendar entries" />
+                : undefined}
+          />
+          {calendarStatus === 'settings' && (
+            <Button contentStyle={styles.buttonContent}
+              onPress={() => {
+                void Linking.openSettings().catch(() => setMessage('Open LifeCache permissions in Android Settings.'));
+              }}>
+              {displayLabel('Open Settings')}
+            </Button>
+          )}
+          {calendarRecords.length > 0 && ['denied', 'settings', 'error'].includes(calendarStatus) && (
+            <Banner>{plainReason('Showing the entries from your last successful import.')}</Banner>
+          )}
+          {calendarRecords.length > 0 && (
+            <View>
+              {calendarRecords.map((record) => (
                 <Pressable
                   key={record.id}
                   accessibilityRole="button"
-                  accessibilityLabel={'Open ' + title}
+                  accessibilityLabel={'Open ' + displayTitle(record)}
                   onPress={() => openSource(record.id)}
-                  style={[calendarStyles.entry, styles.cardTop, styles.buttonContent]}>
-                  {record.image && (
-                    <Image source={record.image} style={styles.thumbnail} accessibilityLabel={title} />
-                  )}
+                  style={({ pressed }) => [sourceStyles.entry, styles.cardTop, styles.buttonContent, pressed && styles.pressed]}>
                   <View style={styles.fill}>
-                    <Text style={styles.cardTitle}>{title}</Text>
-                    <Text style={styles.secondary}>{record.coordinates ? 'Location found' : 'No location'}</Text>
-                    <Text style={styles.secondary}>
-                      {record.sourceOffset ? 'Recorded time zone: UTC' + record.sourceOffset : plainReason('Time zone offset unavailable')}
-                    </Text>
+                    <Text style={styles.cardTitle}>{displayTitle(record)}</Text>
+                    <Text style={styles.secondary}>{calendarTimeLabel(record)}</Text>
+                    {record.venue && <Text style={styles.secondary}>{record.venue}</Text>}
                   </View>
-                  <ChevronRight size={20} color={colors.secondary} />
+                  <ChevronRight size={20} color={colors.secondary} accessible={false} />
                 </Pressable>
-              );
-            })}
-          </View>
-        )}
+              ))}
+            </View>
+          )}
+        </View>
+        <View accessibilityLiveRegion="polite" style={styles.card}>
+          <SourceHeader
+            title={displayLabel('Photos')}
+            description={plainReason(isPicking ? 'Choosing photos…' : photoRecords.length > 0
+              ? photoRecords.length + ' selected · Tap to change'
+              : 'No photos selected · Tap to choose')}
+            icon={Camera}
+            onPress={isPicking ? undefined : importPhotos}
+          />
+          {photoPreviews.length > 0 && (
+            <View style={sourceStyles.previews} accessible={false} accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants">
+              {photoPreviews.map((record) => (
+                <Image key={record.id} source={record.image} style={sourceStyles.preview} contentFit="cover" />
+              ))}
+            </View>
+          )}
+          {photoError && <Banner>{plainReason('Could not open your photos. Tap Photos to try again.')}</Banner>}
+          {photoRecords.length > 0 && (
+            <View>
+              {photoRecords.map((record) => {
+                const title = photoTimeTitle(record);
+                return (
+                  <Pressable
+                    key={record.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={'Open ' + title}
+                    onPress={() => openSource(record.id)}
+                    style={({ pressed }) => [sourceStyles.entry, styles.cardTop, styles.buttonContent, pressed && styles.pressed]}>
+                    {record.image && (
+                      <Image source={record.image} style={styles.thumbnail} accessibilityLabel={title} />
+                    )}
+                    <View style={styles.fill}>
+                      <Text style={styles.cardTitle}>{title}</Text>
+                      <Text style={styles.secondary}>{displayLabel(record.coordinates ? 'Location found' : 'No location')}</Text>
+                      <Text style={styles.secondary}>
+                        {record.sourceOffset ? 'Recorded time zone: UTC' + record.sourceOffset : plainReason('Time zone offset unavailable')}
+                      </Text>
+                    </View>
+                    <ChevronRight size={20} color={colors.secondary} accessible={false} />
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
       </View>
       {showLibrary && (
         <LibraryPhotoPicker
@@ -226,40 +247,88 @@ export default function NewReconstructionScreen() {
         <PhotoSourceComparison key={state.day.getTime()} day={state.day} />
       )}
       {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && <GroupingPreview records={state.records} places={state.places} />}
-      {message ? <Banner>{message}</Banner> : null}
-      <Button
-        mode="contained"
-        style={styles.button}
-        contentStyle={styles.buttonContent}
-        disabled={calendarStatus === 'loading' || isPicking}
-        onPress={() => {
-          if (state.records.length === 0) {
-            setMessage('Add a calendar entry or photo to build your timeline.');
-            return;
-          }
-          setMessage('');
-          router.navigate('/timeline');
-        }}>
-        Build timeline
-      </Button>
+      {message ? <Banner>{plainReason(message)}</Banner> : null}
+      <View style={styles.timelineSection}>
+        <Button
+          mode="contained"
+          buttonColor={colors.accent}
+          textColor={colors.onAccent}
+          style={sourceStyles.buildButton}
+          contentStyle={sourceStyles.buildButtonContent}
+          disabled={calendarStatus === 'loading' || isPicking}
+          onPress={() => {
+            if (state.records.length === 0) {
+              setMessage('Add a calendar entry or photo to build your timeline.');
+              return;
+            }
+            setMessage('');
+            router.navigate('/timeline');
+          }}>
+          {displayLabel('Build timeline')}
+        </Button>
+        <Text style={[styles.secondary, sourceStyles.caption]}>{plainReason('Processed on this device')}</Text>
+      </View>
     </Screen>
   );
 }
 
+function SourceHeader({ title, description, icon: Icon, onPress, trailing }: {
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  onPress?: () => void;
+  trailing?: ReactNode;
+}) {
+  const styles = useStyles();
+  const sourceStyles = useSourceStyles();
+  const { colors } = useAppTheme();
+  const content = (
+    <>
+      <View style={sourceStyles.iconTile}>
+        <Icon size={20} color={colors.accent} accessible={false} />
+      </View>
+      <View style={styles.fill}>
+        <View style={sourceStyles.sourceTitle}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          {trailing}
+        </View>
+        <Text style={styles.secondary}>{description}</Text>
+      </View>
+      {onPress && <ChevronRight size={20} color={colors.secondary} accessible={false} />}
+    </>
+  );
+
+  if (!onPress) return <View style={[styles.cardTop, styles.buttonContent]}>{content}</View>;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress}
+      style={({ pressed }) => [styles.cardTop, styles.buttonContent, pressed && styles.pressed]}>
+      {content}
+    </Pressable>
+  );
+}
+
 const staticStyles = StyleSheet.create({
-  group: { gap: space.sm },
+  headline: { fontWeight: '600' },
+  sourceTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
+  previews: { flexDirection: 'row', gap: space.sm },
+  preview: { width: 48, height: 48, borderRadius: space.sm, flexShrink: 1 },
+  buildButton: { borderRadius: 999 },
+  buildButtonContent: { minHeight: 52 },
+  caption: { textAlign: 'center' },
 });
 
-function useCalendarStyles() {
+function useSourceStyles() {
   const { colors } = useAppTheme();
   return useMemo(() => ({
     ...staticStyles,
     ...StyleSheet.create({
+      accent: { color: colors.accent },
+      iconTile: {
+        width: 38, height: 38, borderRadius: space.md, backgroundColor: colors.accentSoft,
+        alignItems: 'center', justifyContent: 'center',
+      },
       entry: {
-        gap: space.xs,
-        paddingBottom: space.sm,
-        borderBottomColor: colors.border,
-        borderBottomWidth: StyleSheet.hairlineWidth,
+        paddingVertical: space.sm, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth,
       },
     }),
   }), [colors]);
