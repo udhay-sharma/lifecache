@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { Calendar, ChevronRight, EyeOff, Image as ImageIcon, Route, TriangleAlert, type LucideIcon } from 'lucide-react-native';
 import { useMemo, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { ReduceMotion, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '@/theme-context';
@@ -18,10 +18,13 @@ import { cardRadius, fontSize, space, touchTarget, type StatusTone } from '@/the
 export const tabSlotHeight = 56;
 export const tabBarBorderWidth = 1;
 
-export function Screen({ children, tab = false, fillHeight = false, preservePosition = false, contentStyle }: { children: ReactNode; tab?: boolean; fillHeight?: boolean; preservePosition?: boolean; contentStyle?: StyleProp<ViewStyle> }) {
+export function Screen({ children, tab = false, fillHeight = false, sheet = false, preservePosition = false, contentStyle }: { children: ReactNode; tab?: boolean; fillHeight?: boolean; sheet?: boolean; preservePosition?: boolean; contentStyle?: StyleProp<ViewStyle> }) {
   const styles = useStyles();
   return (
-    <SafeAreaView style={styles.screen} edges={tab ? ['top', 'bottom'] : ['bottom']}>
+    <SafeAreaView style={[styles.screen, sheet && styles.sheet]} edges={tab ? ['top', 'bottom'] : ['bottom']}>
+      {sheet && Platform.OS === 'android' && (
+        <View accessible={false} importantForAccessibility="no" pointerEvents="none" style={styles.sheetHandle} />
+      )}
       <ScrollView maintainVisibleContentPosition={preservePosition ? { minIndexForVisible: 0 } : undefined} contentContainerStyle={[styles.page, tab && styles.tabPage, fillHeight && styles.fillHeight, contentStyle]}>{children}</ScrollView>
     </SafeAreaView>
   );
@@ -70,6 +73,16 @@ export function SourceCard({ title, description, icon: Icon, onPress, children }
   );
 }
 
+export function ScreenBanner({ title, children }: { title: string; children?: ReactNode }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.screenBanner}>
+      <Text accessibilityRole="header" style={[styles.hero, styles.screenBannerTitle]}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
 export function Banner({ children }: { children: string }) {
   const styles = useStyles();
   return <Text accessibilityLiveRegion="polite" style={styles.banner}>{children}</Text>;
@@ -92,7 +105,7 @@ export function PathChip({ children, tone = 'neutral', dimmed = false }: {
     <Text style={[styles.badge, styles.pathChip, {
       color: dimmed ? colors.secondary : ink.foreground,
       borderColor: ink.node,
-      backgroundColor: tone === 'neutral' || tone === 'inferred' ? colors.background : ink.background,
+      backgroundColor: tone === 'neutral' ? colors.background : ink.background,
     }]}>{children}</Text>
   );
 }
@@ -101,7 +114,7 @@ export function TimelineNode({ kind }: { kind: PathKind }) {
   const styles = useStyles();
   const { colors, status } = useAppTheme();
   const Icon = pathIcons[kind];
-  const tone = status[kind === 'excluded' || kind === 'scheduled' ? 'neutral' : kind];
+  const tone = status[kind === 'excluded' || kind === 'scheduled' || kind === 'inferred' ? 'neutral' : kind];
   const flagged = kind === 'warning' || kind === 'conflict';
   const solid = flagged || kind === 'evidence';
   const dashed = kind === 'inferred' || kind === 'excluded';
@@ -153,8 +166,7 @@ export function PathRow({ kind, onPress, children, thumbnail, highlight }: {
 }) {
   const styles = useStyles();
   const { status } = useAppTheme();
-  const tone = status[kind === 'excluded' || kind === 'scheduled' ? 'neutral' : kind];
-  const flagged = kind === 'warning' || kind === 'conflict';
+  const flaggedTone = kind === 'warning' || kind === 'conflict' ? status[kind] : undefined;
   const dashed = kind === 'inferred' || kind === 'excluded';
 
   return (
@@ -169,8 +181,8 @@ export function PathRow({ kind, onPress, children, thumbnail, highlight }: {
         </View>
         <TimelineNode kind={kind} />
       </View>
-      <View style={[styles.pathBody, flagged && {
-        backgroundColor: tone.background, borderColor: tone.node, borderWidth: 1,
+      <View style={[styles.pathBody, flaggedTone && {
+        backgroundColor: flaggedTone.cardBackground, borderColor: flaggedTone.node, borderWidth: 1,
         padding: space.md, borderRadius: cardRadius,
       }]}>
         {highlight && <RowHighlight key={highlight} animate={highlight !== 'static'} />}
@@ -277,6 +289,11 @@ export function useStyles() {
     ...staticStyles,
     ...StyleSheet.create({
       screen: { flex: 1, backgroundColor: colors.background },
+      sheet: { backgroundColor: colors.surface },
+      sheetHandle: {
+        alignSelf: 'center', marginTop: space.sm, width: space.xxl, height: space.xs,
+        borderRadius: space.xs, backgroundColor: colors.controlBorder,
+      },
       hero: { fontSize: fontSize.hero, fontWeight: '500', color: colors.text },
       heading: { fontSize: fontSize.title, fontWeight: '500', color: colors.text },
       secondary: { fontSize: fontSize.secondary, color: colors.secondary, lineHeight: 21 },
@@ -290,11 +307,15 @@ export function useStyles() {
         borderRadius: cardRadius,
       },
       outlineAction: {
-        borderColor: colors.border, borderWidth: 1, borderRadius: 999,
+        borderColor: colors.controlBorder, borderWidth: 1, borderRadius: 999,
         minHeight: touchTarget, justifyContent: 'center', alignItems: 'center',
         paddingHorizontal: space.lg, paddingVertical: space.sm,
       },
       cardTitle: { fontSize: fontSize.body, fontWeight: '500', color: colors.text },
+      screenBanner: {
+        backgroundColor: colors.banner, borderRadius: cardRadius + space.xs, padding: space.lg, gap: space.sm,
+      },
+      screenBannerTitle: { color: colors.onBanner, fontWeight: '600' },
       banner: {
         backgroundColor: status.neutral.background,
         color: status.neutral.foreground,

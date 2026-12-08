@@ -11,7 +11,7 @@ import { PressableScale, ScaleOnPress } from '@/components/pressable-scale';
 import { displayLabel, displayTitle, photoTimeTitle, plainReason } from '@/components/display-text';
 import { DayPicker } from '@/components/day-picker';
 import { GroupingPreview } from '@/components/grouping-preview';
-import { Badge, Banner, Screen, useStyles } from '@/components/lifecache-ui';
+import { Badge, Banner, Screen, ScreenBanner, useStyles } from '@/components/lifecache-ui';
 import { LibraryPhotoPicker } from '@/components/library-photo-picker';
 import { PhotoSourceComparison } from '@/components/photo-source-comparison';
 import { calendarTimeLabel } from '@/reconstruction/calendar-records';
@@ -41,7 +41,9 @@ export default function NewReconstructionScreen() {
   const { colors } = useAppTheme();
   const sourceStyles = useSourceStyles();
   const styles = useStyles();
-  const { draft } = useLocalSearchParams<{ draft?: string }>();
+  const { draft, sourceDiagnostics } = useLocalSearchParams<{ draft?: string; sourceDiagnostics?: string }>();
+  const showSourceDiagnostics = __DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1'
+    && sourceDiagnostics === '1';
   const editingDraft = draft === '1';
   const { state, dispatch, publishDraft } = useSession(editingDraft);
   const { beginTimelinePresentation } = useAppMotion();
@@ -135,9 +137,7 @@ export default function NewReconstructionScreen() {
 
   return (
     <Screen>
-      <Text accessibilityRole="header" style={[styles.hero, sourceStyles.headline]}>
-        {displayLabel('Pick a day,')}{'\n'}<Text style={sourceStyles.accent}>{displayLabel('add sources.')}</Text>
-      </Text>
+      <ScreenBanner title={displayLabel('Pick a day,') + '\n' + displayLabel('add sources.')} />
       <View style={styles.timelineSection}>
         <Text style={styles.secondary}>{displayLabel('Day')}</Text>
         <DayPicker value={state.day} onChange={selectDay} />
@@ -248,10 +248,10 @@ export default function NewReconstructionScreen() {
           }}
         />
       )}
-      {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && Platform.OS === 'android' && (
+      {showSourceDiagnostics && Platform.OS === 'android' && (
         <PhotoSourceComparison key={state.day.getTime()} day={state.day} />
       )}
-      {__DEV__ && process.env.EXPO_PUBLIC_SOURCE_DIAGNOSTICS === '1' && <GroupingPreview records={state.records} places={state.places} />}
+      {showSourceDiagnostics && <GroupingPreview records={state.records} places={state.places} />}
       {message ? <Banner>{plainReason(message)}</Banner> : null}
       <View style={styles.timelineSection}>
         <ScaleOnPress>
@@ -322,7 +322,6 @@ function SourceHeader({ title, description, icon: Icon, onPress, trailing }: {
 }
 
 const staticStyles = StyleSheet.create({
-  headline: { fontWeight: '600' },
   sourceTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   previews: { flexDirection: 'row', gap: space.sm },
   preview: { width: 48, height: 48, borderRadius: space.sm, flexShrink: 1 },
@@ -336,7 +335,6 @@ function useSourceStyles() {
   return useMemo(() => ({
     ...staticStyles,
     ...StyleSheet.create({
-      accent: { color: colors.accent },
       iconTile: {
         width: 38, height: 38, borderRadius: space.md, backgroundColor: colors.accentSoft,
         alignItems: 'center', justifyContent: 'center',

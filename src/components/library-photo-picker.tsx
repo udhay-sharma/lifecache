@@ -26,7 +26,7 @@ export function LibraryPhotoPicker({
   onCancel: () => void;
   onConfirm: (photos: PhotoRecord[], elapsedMs?: number) => void;
 }) {
-  const { status } = useAppTheme();
+  const { colors } = useAppTheme();
   const pickerStyles = usePickerStyles();
   const styles = useStyles();
   const [scope, setScope] = useState<Scope>('day');
@@ -166,8 +166,8 @@ export function LibraryPhotoPicker({
                 onPress={() => toggle(item)}
                 style={[styles.card, styles.cardTop, checked && pickerStyles.selected]}>
                 <Image source={{ uri: item.uri }} style={styles.thumbnail} />
-                <Text style={[styles.cardTitle, styles.fill]}>{item.filename}</Text>
-                {checked && <Check color={status.evidence.foreground} size={22} />}
+                <Text style={[styles.cardTitle, styles.fill, checked && pickerStyles.selectedLabel]}>{item.filename}</Text>
+                {checked && <Check color={colors.onAccent} size={22} />}
               </Pressable>
             );
           }}
@@ -204,11 +204,12 @@ const staticStyles = StyleSheet.create({
 });
 
 function usePickerStyles() {
-  const { colors, status } = useAppTheme();
+  const { colors } = useAppTheme();
   return useMemo(() => ({
     ...staticStyles,
     ...StyleSheet.create({
-      selected: { borderColor: status.evidence.node, backgroundColor: colors.surface },
+      selected: { borderColor: colors.accent, backgroundColor: colors.accent },
+      selectedLabel: { color: colors.onAccent },
     }),
-  }), [colors, status]);
+  }), [colors]);
 }

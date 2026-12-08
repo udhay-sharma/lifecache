@@ -74,11 +74,11 @@ export function DayRingHero() {
   const [progress] = useState(() => new Animated.Value(reduceMotion ? finalProgress : 0));
   const [complete, setComplete] = useState(reduceMotion);
   const styles = useMemo(() => StyleSheet.create({
-    banner: { backgroundColor: colors.accent },
-    decoration: { backgroundColor: colors.onAccent },
-    ink: { color: colors.onAccent },
-    legendMark: { backgroundColor: colors.onAccent },
-  }), [colors]);
+    banner: { backgroundColor: colors.banner },
+    decoration: { backgroundColor: colors.onBanner },
+    ink: { color: colors.onBanner },
+    legendMark: { backgroundColor: isDark ? colors.accent : colors.onBanner },
+  }), [colors, isDark]);
 
   useFocusEffect(useCallback(() => {
     let runId = 0;
@@ -160,9 +160,8 @@ export function DayRingHero() {
     }),
   })), [progress]);
 
-  // The conflict background token contrasts with the accent in both palettes.
-  const conflictColor = status.conflict.background;
-  const glowColor = isDark ? status.conflict.node : conflictColor;
+  const ringColor = isDark ? colors.accent : colors.onBanner;
+  const conflictColor = isDark ? status.conflict.node : status.conflict.background;
 
   return (
     <View
@@ -175,22 +174,22 @@ export function DayRingHero() {
         <View style={staticStyles.ring}>
           <Svg width="100%" height="100%" viewBox="0 0 176 176">
             {tickPoints.map(({ x, y }, index) => (
-              <Circle key={index} cx={x} cy={y} r={2} fill={colors.onAccent} opacity={0.44} />
+              <Circle key={index} cx={x} cy={y} r={2} fill={ringColor} opacity={0.44} />
             ))}
             <AnimatedGroup opacity={complete ? 1 : glowOpacity}>
               {glowPoints.map(({ x, y }, index) => (
                 <G key={index}>
-                  <Circle cx={x} cy={y} r={24} fill={glowColor} opacity={0.15} />
-                  <Circle cx={x} cy={y} r={17} fill={glowColor} opacity={0.23} />
+                  <Circle cx={x} cy={y} r={24} fill={conflictColor} opacity={0.15} />
+                  <Circle cx={x} cy={y} r={17} fill={conflictColor} opacity={0.23} />
                 </G>
               ))}
             </AnimatedGroup>
-            <Circle cx={center} cy={center} r={calendarRadius} fill="none" stroke={colors.onAccent}
+            <Circle cx={center} cy={center} r={calendarRadius} fill="none" stroke={ringColor}
               strokeWidth={calendarWidth} opacity={0.15} />
-            <Circle cx={center} cy={center} r={photoRadius} fill="none" stroke={colors.onAccent}
+            <Circle cx={center} cy={center} r={photoRadius} fill="none" stroke={ringColor}
               strokeWidth={photoWidth} opacity={0.15} />
             {strokes.map(({ key, path, width, length, conflict }, index) => {
-              const stroke = conflict ? conflictColor : colors.onAccent;
+              const stroke = conflict ? conflictColor : ringColor;
               const props = { d: path, fill: 'none', stroke, strokeWidth: width, strokeLinecap: 'round' as const };
               return complete ? <Path key={key} {...props} /> : (
                 <AnimatedPath key={key} {...props} strokeDasharray={[length, length]}

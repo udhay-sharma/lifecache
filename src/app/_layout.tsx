@@ -1,13 +1,24 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import { AppMotionProvider, useAppMotion } from '@/app-motion';
 import { SessionProvider } from '@/reconstruction/session';
+import { cardRadius, space } from '@/theme';
 import { ThemeProvider, useAppTheme } from '@/theme-context';
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (__DEV__ && Platform.OS !== 'web') {
+      // The developer overlay exists only in clients that include Expo's dev menu.
+      void import('expo-dev-client')
+        .then(({ setToolsButtonVisible }) => setToolsButtonVisible(false))
+        .catch(() => {});
+    }
+  }, []);
+
   return (
     <ThemeProvider>
       <AppMotionProvider>
@@ -58,6 +69,10 @@ function ThemedApp() {
                 title: 'Item details',
                 presentation: 'formSheet',
                 sheetAllowedDetents: [0.5, 1],
+                sheetCornerRadius: cardRadius + space.sm,
+                sheetGrabberVisible: true,
+                headerStyle: { backgroundColor: colors.surface },
+                contentStyle: { backgroundColor: colors.surface },
               }}
             />
           </Stack>

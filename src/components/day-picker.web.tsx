@@ -18,7 +18,7 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
         boxSizing: 'border-box',
         minHeight: 52,
         borderRadius: cardRadius,
-        border: '1px solid ' + colors.border,
+        border: '1px solid ' + colors.controlBorder,
         backgroundColor: colors.surface,
         color: colors.text,
         padding: '0 ' + space.lg + 'px',

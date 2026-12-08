@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
 import { CalendarDays, Clock, Images } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Portal, SegmentedButtons, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppMotion } from '@/app-motion';
 import { selection, warning } from '@/haptics';
-import { Screen, tabBarBorderWidth, tabSlotHeight, useStyles } from '@/components/lifecache-ui';
+import { Screen, ScreenBanner, tabBarBorderWidth, tabSlotHeight, useStyles } from '@/components/lifecache-ui';
 import { useSession } from '@/reconstruction/session';
 import { fontSize, space, touchTarget } from '@/theme';
 import { useAppTheme, type ThemeMode } from '@/theme-context';
@@ -19,6 +19,12 @@ const appearanceOptions = [
   { value: 'dark', label: 'Dark' },
 ] satisfies { value: ThemeMode; label: string }[];
 
+const appearanceHelp = {
+  system: "System follows your phone's setting.",
+  light: 'Light appearance is always used.',
+  dark: 'Dark appearance is always used.',
+} satisfies Record<ThemeMode, string>;
+
 const sourceRows = [
   { icon: CalendarDays, label: 'Calendar entries for the day you pick' },
   { icon: Images, label: 'Photos you select' },
@@ -28,7 +34,11 @@ const sourceRows = [
 export default function SettingsScreen() {
   const styles = useStyles();
   const { beginTimelinePresentation } = useAppMotion();
-  const { colors, mode, setMode } = useAppTheme();
+  const { colors, mode, paperTheme, setMode } = useAppTheme();
+  const appearanceTheme = useMemo(() => ({
+    ...paperTheme,
+    colors: { ...paperTheme.colors, secondaryContainer: colors.accent, onSecondaryContainer: colors.onAccent },
+  }), [colors, paperTheme]);
   const { dispatch } = useSession();
   const { bottom } = useSafeAreaInsets();
   const isFocused = useIsFocused();
@@ -55,11 +65,12 @@ export default function SettingsScreen() {
 
   return (
     <Screen tab>
-      <Text accessibilityRole="header" style={styles.hero}>Settings</Text>
+      <ScreenBanner title="Settings" />
       <View style={[styles.card, settingsStyles.appearanceCard]}>
         <Text accessibilityRole="header" style={[styles.heading, settingsStyles.heading]}>Appearance</Text>
         <ScrollView horizontal contentContainerStyle={settingsStyles.segmentContainer}>
           <SegmentedButtons<ThemeMode>
+            theme={appearanceTheme}
             style={settingsStyles.segments}
             value={mode}
             onValueChange={(nextMode) => {
@@ -69,7 +80,6 @@ export default function SettingsScreen() {
             buttons={appearanceOptions.map((option) => ({
               ...option,
               accessibilityLabel: option.label + ' appearance',
-              checkedColor: colors.accent,
               uncheckedColor: colors.secondary,
               labelStyle: settingsStyles.segmentLabel,
               labelMaxFontSizeMultiplier: 1.2,
@@ -77,7 +87,7 @@ export default function SettingsScreen() {
             }))}
           />
         </ScrollView>
-        <Text style={styles.secondary}>System follows your phone&apos;s setting.</Text>
+        <Text style={styles.secondary}>{appearanceHelp[mode]}</Text>
       </View>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={[styles.heading, settingsStyles.heading]}>What LifeCache reads</Text>

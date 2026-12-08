@@ -21,6 +21,7 @@ function listSentence(parts: string[]) {
 
 export function TimelineSummary({ photos, guesses, conflicts }: { photos: number; guesses: number; conflicts: number }) {
   const styles = useStyles();
+  const { colors } = useAppTheme();
   const facts: { text: string; chip: string; tone: StatusTone }[] = [];
   if (photos > 0) facts.push({
     text: photos === 1 ? '1 photo provides direct evidence' : photos + ' photos provide direct evidence',
@@ -38,7 +39,7 @@ export function TimelineSummary({ photos, guesses, conflicts }: { photos: number
 
   return (
     <View style={styles.timelineSection}>
-      <Text style={styles.secondary}>{listSentence(facts.map(({ text }) => text)) + '.'}</Text>
+      <Text style={[styles.secondary, { color: colors.onBanner }]}>{listSentence(facts.map(({ text }) => text)) + '.'}</Text>
       <View style={styles.pathTags}>
         {facts.map(({ tone, chip }) => <PathChip key={tone} tone={tone}>{chip}</PathChip>)}
       </View>

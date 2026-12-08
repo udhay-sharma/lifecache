@@ -13,7 +13,7 @@ export function DayPicker({ value, onChange }: DayPickerProps) {
   const styles = useStyles();
   const dayStyles = useMemo(() => StyleSheet.create({
     field: {
-      minHeight: 52, borderRadius: cardRadius, borderWidth: 1, borderColor: colors.border,
+      minHeight: 52, borderRadius: cardRadius, borderWidth: 1, borderColor: colors.controlBorder,
       backgroundColor: colors.surface, paddingHorizontal: space.lg, paddingVertical: space.sm,
     },
   }), [colors]);

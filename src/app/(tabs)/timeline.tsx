@@ -17,7 +17,7 @@ import { TimelineBuilding } from '@/components/timeline-building';
 import { TimelineGuide, TimelineSummary } from '@/components/timeline-intro';
 import { TransitionItem } from '@/components/transition-item';
 import { ReconstructionChange } from '@/components/reconstruction-change';
-import { Badge, Banner, Screen, tabBarBorderWidth, tabSlotHeight, TimelineRow, useStyles } from '@/components/lifecache-ui';
+import { Badge, Banner, Screen, ScreenBanner, tabBarBorderWidth, tabSlotHeight, TimelineRow, useStyles } from '@/components/lifecache-ui';
 import { calendarTimeLabel, localClock } from '@/reconstruction/calendar-records';
 import { explainGrouping, explainRecord } from '@/reconstruction/confidence';
 import { formatDay, recordedClock } from '@/reconstruction/dates';
@@ -25,7 +25,7 @@ import { describeChanges, type SourceChange, type Timeline } from '@/reconstruct
 import type { groupRecords } from '@/reconstruction/grouping';
 import type { SourceRecord } from '@/reconstruction/records';
 import { modelLoadMs } from '@/reconstruction/transition-model';
-import { sampleDay } from '@/reconstruction/sample';
+import { loadSampleDay, sampleDay } from '@/reconstruction/sample';
 import { useSession } from '@/reconstruction/session';
 
 let hasOpenedTimeline = false;
@@ -230,27 +230,35 @@ function TimelineContent({ example, started }: { example?: string; started?: str
 
   return (
     <View ref={viewport} collapsable={false} style={floatingStyles.screen}>
-      <Screen tab preservePosition fillHeight={building} contentStyle={!building && floatingStyles.scrollClearance}>
+      <Screen tab preservePosition fillHeight={building || empty} contentStyle={!building && floatingStyles.scrollClearance}>
         <Tabs.Screen options={tabOptions} />
         <Text accessibilityRole="header" style={styles.heading}>Timeline</Text>
         {isSample && <Badge>Sample data</Badge>}
         {!building && (
           <Animated.View entering={animateEntrance && result ? readyFade : undefined} style={{ gap: space.lg }}>
-            <Text accessibilityRole="header" style={styles.hero}>{title}</Text>
-            {!empty && build.status === 'ready' && (
-              <TimelineSummary photos={photoCount} guesses={guessCount} conflicts={tabBarBadge ?? 0} />
-            )}
-            <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />
+            <ScreenBanner title={title}>
+              {!empty && build.status === 'ready' && (
+                <TimelineSummary photos={photoCount} guesses={guessCount} conflicts={tabBarBadge ?? 0} />
+              )}
+            </ScreenBanner>
+            {!empty && <TimelineGuide expanded={guideExpanded} onToggle={() => setGuideExpanded((open) => !open)} />}
           </Animated.View>
         )}
         {empty ? (
-          <>
-            <Banner>Add photos or calendar entries to build a timeline.</Banner>
-            <Button onPress={() => {
-              beginTimelinePresentation();
-              router.push('/new-reconstruction');
-            }}>Build a timeline</Button>
-          </>
+          <View style={floatingStyles.emptyState}>
+            <Text accessibilityRole="header" style={[styles.heading, styles.centerText]}>No timeline yet</Text>
+            <Text style={[styles.secondary, styles.centerText]}>Add photos and calendar entries to piece together a day.</Text>
+            <View style={floatingStyles.emptyActions}>
+              <Button mode="contained" contentStyle={styles.buttonContent} onPress={() => {
+                beginTimelinePresentation();
+                dispatch({ type: 'start', mode: 'sample', ...loadSampleDay() });
+              }}>Try an example day</Button>
+              <Button mode="outlined" contentStyle={styles.buttonContent} onPress={() => {
+                beginTimelinePresentation();
+                router.push('/new-reconstruction');
+              }}>Build a timeline</Button>
+            </View>
+          </View>
         ) : building ? (
           <TimelineBuilding reduceMotion={reduceMotion} />
         ) : build.status === 'error' ? (
@@ -354,6 +362,8 @@ function TimelineContent({ example, started }: { example?: string; started?: str
 
 const floatingStyles = StyleSheet.create({
   screen: { flex: 1 },
+  emptyState: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', gap: space.sm },
+  emptyActions: { width: '100%', maxWidth: 320, marginTop: space.sm, gap: space.sm },
   scrollClearance: { paddingBottom: tabBarHeight + actionGap + actionSize + space.sm },
   position: { position: 'absolute' },
   button: {

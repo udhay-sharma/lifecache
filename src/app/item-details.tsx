@@ -47,13 +47,13 @@ export default function ItemDetailsScreen() {
   if (gapId) {
     const gap = timeline?.gaps.get(gapId);
     return gap ? <TransitionItem gap={gap} sample={state.mode === 'sample'} details />
-      : <Screen><Text style={styles.secondary}>This gap is no longer in the active timeline.</Text></Screen>;
+      : <Screen sheet><Text style={styles.secondary}>This gap is no longer in the active timeline.</Text></Screen>;
   }
   const flags = record && timeline?.flags.get(record.id);
   const association = timeline && record?.kind === 'photo' ? explainGrouping(timeline).get(record.id) : undefined;
 
   if (!record) {
-    return <Screen><Text style={styles.secondary}>This source is unavailable.</Text></Screen>;
+    return <Screen sheet><Text style={styles.secondary}>This source is unavailable.</Text></Screen>;
   }
 
   const title = displayTitle(record);
@@ -69,7 +69,7 @@ export default function ItemDetailsScreen() {
     : undefined;
 
   return (
-    <Screen fillHeight>
+    <Screen sheet fillHeight>
       {state.mode === 'sample' && <Badge>Sample data</Badge>}
       <Text accessibilityRole="header" style={[styles.heading, detailStyles.title]}>{title}</Text>
       <View style={styles.pathTags}>

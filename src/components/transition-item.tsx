@@ -23,14 +23,14 @@ export function TransitionItem({ gap, sample, details = false }: {
       {bounds && <Text style={styles.secondary}>{bounds}</Text>}
       {inferred && <Text style={styles.cardTitle}>{title}</Text>}
       <Text style={styles.secondary}>{plainReason(gap.reason)}</Text>
-      <PathChip tone="inferred">{displayLabel(gap.label)}</PathChip>
+      <PathChip tone={inferred ? 'inferred' : 'neutral'}>{displayLabel(gap.label)}</PathChip>
     </PathRow>
   );
   return (
-    <Screen>
+    <Screen sheet>
       {sample && <Badge>Sample data</Badge>}
       <Text accessibilityRole="header" style={styles.hero}>{title}</Text>
-      {inferred && <Badge tone="inferred">{displayLabel(gap.label)}</Badge>}
+      {inferred && <PathChip tone="inferred">{displayLabel(gap.label)}</PathChip>}
       {bounds && <Text style={styles.heading}>{bounds}</Text>}
       {inferred && <Text style={styles.cardTitle}>Low confidence</Text>}
       <Text style={styles.secondary}>{plainReason(gap.reason)}</Text>

@@ -10,7 +10,7 @@ import { useAppTheme } from '@/theme-context';
 import { PressableScale } from '@/components/pressable-scale';
 import { tabBarBorderWidth, tabSlotHeight } from '@/components/lifecache-ui';
 import { useNewReconstruction } from '@/hooks/use-new-reconstruction';
-import { fontSize, space } from '@/theme';
+import { cardRadius, fontSize, space } from '@/theme';
 
 const icons = { index: House, timeline: Route, settings: Settings };
 const iconSize = 24;
@@ -48,7 +48,7 @@ export function LifeCacheTabBar({ state, descriptors, emitter, navigateToTab, in
         const Icon = icons[route.name as keyof typeof icons];
         const { title = route.name, tabBarBadge } = descriptors[route.key].options;
         const selected = state.index === index;
-        const color = selected ? colors.accent : colors.secondary;
+        const color = selected ? colors.onAccent : colors.inactiveIcon;
         const badge = route.name === 'timeline' && typeof tabBarBadge === 'number' && tabBarBadge > 0
           ? tabBarBadge : undefined;
 
@@ -63,6 +63,7 @@ export function LifeCacheTabBar({ state, descriptors, emitter, navigateToTab, in
                 if (!selected && !event.defaultPrevented) navigateToTab(route.key);
               }}>
               <View style={styles.icon}>
+                {selected && <View pointerEvents="none" style={styles.selectedFill} />}
                 <Animated.View key={selected ? 'active' : 'inactive'} entering={selected && !reduceMotion ? activeIconEntrance : undefined}>
                   <Icon size={iconSize} color={color} />
                 </Animated.View>
@@ -71,14 +72,14 @@ export function LifeCacheTabBar({ state, descriptors, emitter, navigateToTab, in
                     maxFontSizeMultiplier={labelScaleLimit} style={styles.badge}>{badge}</Animated.Text>
                 )}
               </View>
-              <Text numberOfLines={1} maxFontSizeMultiplier={labelScaleLimit} style={[styles.label, { color }]}>
+              <Text numberOfLines={1} maxFontSizeMultiplier={labelScaleLimit} style={styles.label}>
                 {title}
               </Text>
             </PressableScale>
             {route.name === 'index' && (
               <PressableScale accessibilityRole="button" accessibilityLabel="New reconstruction"
                 accessibilityState={{ selected: false }} onPress={start} containerStyle={staticStyles.slotContainer} style={styles.slot}>
-                <Plus size={iconSize} color={colors.secondary} />
+                <Plus size={iconSize} color={colors.inactiveIcon} />
                 <Text numberOfLines={1} maxFontSizeMultiplier={labelScaleLimit} style={styles.label}>New</Text>
               </PressableScale>
             )}
@@ -99,14 +100,18 @@ const staticStyles = StyleSheet.create({
 });
 
 function useTabBarStyles() {
-  const { colors, status } = useAppTheme();
+  const { colors, status, isDark } = useAppTheme();
   return useMemo(() => ({
     ...staticStyles,
     ...StyleSheet.create({
       bar: {
         position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row',
-        backgroundColor: colors.surface, borderTopWidth: tabBarBorderWidth, borderColor: colors.border,
+        backgroundColor: isDark ? colors.background : colors.surface, borderTopWidth: tabBarBorderWidth, borderColor: colors.border,
         borderTopLeftRadius: 20, borderTopRightRadius: 20,
+      },
+      selectedFill: {
+        position: 'absolute', top: -2, right: -space.sm, bottom: -2, left: -space.sm,
+        borderRadius: cardRadius, backgroundColor: colors.accent,
       },
       label: { maxWidth: '100%', color: colors.secondary, fontSize: fontSize.caption },
       badge: {
@@ -115,5 +120,5 @@ function useTabBarStyles() {
         color: status.warning.foreground, backgroundColor: status.warning.background, fontSize: fontSize.caption,
       },
     }),
-  }), [colors, status]);
+  }), [colors, status, isDark]);
 }

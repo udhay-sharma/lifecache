@@ -86,7 +86,7 @@ function useBuildingStyles() {
       accent: { color: colors.accent },
       node: {
         width: nodeSize, height: nodeSize, borderRadius: nodeSize / 2, borderWidth: 2,
-        borderColor: colors.border, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center',
+        borderColor: colors.controlBorder, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center',
       },
       done: { backgroundColor: colors.accent, borderColor: colors.accent },
       active: { borderColor: colors.accent },

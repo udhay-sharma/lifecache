@@ -2,25 +2,29 @@ import { MD3DarkTheme, MD3LightTheme } from 'react-native-paper';
 
 export const palettes = {
   dark: {
-    background: '#09090A', surface: '#151516', text: '#F3F2EF', secondary: '#9A978F',
-    border: '#34332F', accent: '#E2C7B2', accentSoft: '#2B211B', onAccent: '#2A1A10',
+    background: '#070C0B', surface: '#0F1A19', text: '#E8F3F0', secondary: '#9DB8B2',
+    border: '#1F3A36', accent: '#6FD3B5', accentSoft: '#163731', onAccent: '#04201A',
+    banner: '#0F2D2A', onBanner: '#E8F3F0', inactiveIcon: '#4B625E', controlBorder: '#607E76',
   },
   light: {
-    background: '#F5F8F8', surface: '#FFFFFF', text: '#14201F', secondary: '#5A6B6A',
-    border: '#D3DEDD', accent: '#0F6F78', accentSoft: '#DDF0F1', onAccent: '#FFFFFF',
+    background: '#E4F1EE', surface: '#FFFFFF', text: '#12302F', secondary: '#4E6563',
+    border: '#C9E3DC', accent: '#0F6F78', accentSoft: '#CDEBE4', onAccent: '#FFFFFF',
+    banner: '#0F6F78', onBanner: '#FFFFFF', inactiveIcon: '#4E6563', controlBorder: '#61847A',
   },
 };
 
 const statusPalettes = {
   dark: {
-    neutral: { foreground: '#C9C6BE', background: '#242423', node: '#8A867E' },
-    warning: { foreground: '#F58FA6', background: '#2A141B', node: '#F58FA6' },
-    conflict: { foreground: '#FFA3B5', background: '#3A1A22', node: '#F58FA6' },
+    neutral: { foreground: '#C0D3CE', background: '#202C28', node: '#7E9890' },
+    inferred: { foreground: '#CCB9E8', background: '#2B2338', node: '#A18ABD' },
+    warning: { foreground: '#F58FA6', background: '#2A141B', node: '#F58FA6', cardBackground: '#2A141B' },
+    conflict: { foreground: '#FFA3B5', background: '#3A1A22', node: '#F58FA6', cardBackground: '#3A1A22' },
   },
   light: {
-    neutral: { foreground: '#3F4B4A', background: '#E6ECEB', node: '#8A9695' },
-    warning: { foreground: '#B4234A', background: '#FDEBEF', node: '#B4234A' },
-    conflict: { foreground: '#8F1D2C', background: '#F9DDE2', node: '#B4234A' },
+    neutral: { foreground: '#3F4B4A', background: '#E6ECEB', node: '#647673' },
+    inferred: { foreground: '#5F4B80', background: '#F0EAF8', node: '#7B659B' },
+    warning: { foreground: '#B4234A', background: '#FDEBEF', node: '#B4234A', cardBackground: '#FFF5F7' },
+    conflict: { foreground: '#8F1D2C', background: '#F9DDE2', node: '#B4234A', cardBackground: '#FFF0F3' },
   },
 };
 
@@ -37,7 +41,7 @@ export function buildTheme(scheme: ColorScheme) {
   const status = {
     neutral: tones.neutral,
     evidence: { foreground: colors.accent, background: colors.accentSoft, node: colors.accent },
-    inferred: tones.neutral,
+    inferred: tones.inferred,
     warning: tones.warning,
     conflict: tones.conflict,
   };
@@ -60,7 +64,7 @@ export function buildTheme(scheme: ColorScheme) {
       surface: colors.surface, onSurface: colors.text,
       surfaceVariant: tones.neutral.background, onSurfaceVariant: colors.secondary,
       surfaceDisabled: colors.text + '1F', onSurfaceDisabled: colors.text + '61',
-      outline: colors.border, outlineVariant: colors.border,
+      outline: colors.controlBorder, outlineVariant: colors.border,
       error: tones.conflict.foreground, onError: tones.conflict.background,
       errorContainer: tones.conflict.background, onErrorContainer: tones.conflict.foreground,
       inverseSurface: inverse.surface, inverseOnSurface: inverse.text, inversePrimary: inverse.accent,

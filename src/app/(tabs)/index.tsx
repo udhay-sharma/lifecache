@@ -126,7 +126,7 @@ function useHomeStyles() {
       secondary: { color: colors.secondary, fontSize: fontSize.secondary },
       primary: { backgroundColor: colors.accent },
       primaryLabel: { color: colors.onAccent, textAlign: 'center' },
-      outlined: { borderWidth: 1, borderColor: colors.border, flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
+      outlined: { borderWidth: 1, borderColor: colors.controlBorder, flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
       buttonLabel: { color: colors.text, fontSize: fontSize.body, fontWeight: '600', flexShrink: 1 },
     }),
   }), [colors]);
