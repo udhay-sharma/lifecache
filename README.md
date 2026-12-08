@@ -1,62 +1,60 @@
-# Welcome to your Expo app 👋
+# LifeCache
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+LifeCache is an Android app for reconstructing a day from selected photos and calendar entries. It builds a timeline on the phone and shows which records support each claim. It was built for [SNH-AD-05, Personal Experience Reconstruction Engine](https://snh.hiringspectov.com/tracks/app-dev/).
 
-## LifeCache transition model
+## Try the app
 
-LifeCache evaluates a bundled decision tree on the phone after checking that both photos are eligible. Version 1.0.0 was trained on a small hand-labelled set of 24 synthetic feature rows. Eight separately labelled synthetic rows and the sample outing were held out of training. The labels describe support for a possible move. Real-world accuracy has yet to be measured.
+Install the signed Android APK when it is published to [GitHub Releases](https://github.com/udhay-sharma/lifecache/releases). The final APK and its device verification are pending.
 
-Run `node scripts/train-transition-model.cjs --check` to reproduce and compare the bundled model. Run the same command without `--check` to regenerate it.
+1. Open **Try an example day** for the bundled **Saturday photo walk**, visibly labelled **Sample data**. It works offline.
+2. To use your own sources, choose **New reconstruction**, pick a day, then tap **Calendar** and **Photos** to add the records you want. Permissions are requested when you choose a source.
+3. Tap **Build timeline**. Open an item to inspect its sources and confidence. Use **Exclude from reconstruction** to rebuild without that source, then **Restore** to include it again.
 
-## Get started
+In the example day, open **Market Square photo** to inspect the venue conflict. Excluding it leaves the possible move with insufficient evidence. Restoring it brings the move and its supporting records back.
 
-1. Install dependencies
+## What the timeline shows
 
-   ```bash
-   npm install
-   ```
+| Label | Meaning |
+| --- | --- |
+| **Scheduled** | The calendar records a planned event and its time. |
+| **Direct evidence** | A selected photo can provide its recorded capture time and location, where available. |
+| **AI guess** | A low-confidence possible move between two eligible photos. Item Details shows the time bounds and links to both observations. |
+| **Conflict** | Records disagree, such as an overlapping calendar commitment or a photo at a different confirmed place. |
+| **Uncertain / Unassigned** | The available records support multiple matches or provide too little information to assign a photo. |
 
-2. Start the app
+LifeCache preserves a photo’s recorded time. If its time zone is missing, it uses the phone’s zone for alignment and says so. You can correct the offset in Item Details.
 
-   ```bash
-   npx expo start
-   ```
+## On-device architecture
 
-In the output, you'll find options to open the app in a
+**Android source APIs → TypeScript normalization, grouping, confidence, and conflicts → transition evaluation → session-backed timeline**
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- **App:** React Native, Expo SDK 58, Expo Router, and TypeScript. The interface uses React Native Paper, Lucide, and React Native SVG. Reanimated, React Native Animated, and Expo Haptics provide UI feedback.
+- **Inputs:** Expo Calendar reads entries for the selected day. The Android photo flow uses Expo Media Library to browse selected-date or recent photos and reads capture metadata when available. Expo Image displays the previews.
+- **Local state:** React session state holds the current reconstruction, source selections, exclusions, and confirmed place labels. Expo FileSystem stores one privacy-intro marker. There is no server, database, account, or upload for reconstruction. **Settings → Delete local data** clears the session and app-owned image previews. Your original photos and calendar entries stay on your device.
+- **Bundled data:** The example day and conflict examples are synthetic. Sample images, fixture records, and the model are included with the app.
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Inference and validation
 
-## Get a fresh project
+The app gates candidate moves using deterministic checks, including recorded times and distinct confirmed places. Eligible pairs go to an on-device decision tree using elapsed time, distance when available, and the number of confirmed calendar-place matches. It can leave a gap as **Insufficient evidence**.
 
-When you're ready, run:
+Decision tree **v1.0.0** was trained on a small hand-labelled set of **24 synthetic examples** using `ml-cart` in Node.js. An exported JSON model is evaluated in TypeScript on the phone. It matched **8 of 8 held-out synthetic labels**. The separate Sample Day outing was also kept out of training. Accuracy on real events remains unmeasured.
 
-```bash
-npm run reset-project
+## Run from source
+
+From the LifeCache repo in PowerShell, with Node.js, npm, and a compatible LifeCache development build installed on your phone:
+
+```powershell
+npm.cmd ci
+npm.cmd start -- --dev-client
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Connect the development build to Metro. For a standalone Android APK, the EAS **submission** profile builds an internal-distribution APK without the preview verification buttons. See the [Expo APK guide](https://docs.expo.dev/build-reference/apk/).
 
-### Other setup steps
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test -- --runInBand
+node scripts/train-transition-model.cjs --check
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+[Product spec](docs/SPEC.md) · [Build plan](docs/BUILD_PLAN.md) · [Technical decisions](docs/DECISIONS.md) · [Presentation](docs/LifeCache-SNH-AD-05.pptx)

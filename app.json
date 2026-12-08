@@ -4,19 +4,18 @@
     "slug": "lifecache",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/branding/icon.png",
     "scheme": "lifecache",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/branding/icon.png"
     },
     "android": {
       "package": "com.udhay.lifecache",
       "adaptiveIcon": {
-        "backgroundColor": "#DDF0F1",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#0F6F73",
+        "foregroundImage": "./assets/branding/adaptive-foreground.png",
+        "monochromeImage": "./assets/branding/adaptive-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "permissions": [
@@ -51,10 +50,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F6F78",
-          "dark": { "backgroundColor": "#09090A" },
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#E4F1EE",
+          "image": "./assets/branding/splash-light.png",
+          "dark": {
+            "backgroundColor": "#070C0B",
+            "image": "./assets/branding/splash-dark.png"
+          },
+          "imageWidth": 96,
+          "resizeMode": "contain"
         }
       ],
       "expo-image",

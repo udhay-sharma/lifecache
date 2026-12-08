@@ -376,14 +376,15 @@ Build the standalone APK for this check. Use this same command again for the fin
 
 - [ ] Apply the chosen palette and consistent icons. Improve thumbnails, action feedback, and timeline readability.
 - [ ] If time allows, fade in timeline rows with a short stagger and draw the vertical line downward. Slide in the **Rebuilt without 1 photo** banner and reverse the slide on **Restore**. Show a skeleton shimmer while importing thumbnails and tick off Building stages as they finish. If `expo-haptics` is installed, add light haptics on **Build timeline**, **Exclude**, and **Restore**. With Reduce Motion on, omit these animations and haptics, show static placeholders and stage checkmarks, and use a static changed-row highlight.
-- [ ] Add a LifeCache app icon and splash screen using the Expo template configuration. Add a short privacy intro before any source permission prompts.
+- [x] Configure the LifeCache Route icon and the light and dark native splash. Generate the PNGs with `node scripts/generate-brand-assets.mjs` from `assets/branding/route.svg`. Verify the assets on a fresh native build.
+- [x] Show a scrollable privacy intro before Home on the first launch. Save only an app-private seen marker with Expo FileSystem. Keep the intro reachable from Settings and request permissions only from the import controls.
 - [ ] Add a Settings screen with a plain list of what the app reads and a **Delete local data** action. Clear the current reconstruction, place labels, and any temporary previews or cached reconstruction results that LifeCache owns. Leave the phone's original photos and calendar entries available.
 - [ ] If time allows, verify a second hand-labelled day. Keep enough time for the final APK and presentation.
 
 **Verify**
 
 - [ ] Run the full real and sample walkthrough again. Use the UI with large text and Reduce Motion to check that meaning and actions stay visible.
-- [ ] Check the privacy intro and Settings on the phone. After deleting local data, check that the active session and any app-owned retained data are cleared, the originals still open in Android Gallery and Calendar, and Sample Day still opens. Confirm the launcher icon and splash on the final APK in 6.2.
+- [ ] Check the privacy intro on first launch and after restart. Confirm both buttons dismiss it and that Settings can reopen it in both themes. After deleting local data, check that the active session and any app-owned retained data are cleared, the originals still open in Android Gallery and Calendar, and Sample Day still opens. Confirm the launcher icon and splash on the final APK in 6.2.
 - [ ] Verify any extra on its own and recheck the core flow. For evaluation, report only recorded counts and describe the small test set.
 
 **Commit and push** — `style: polish reconstruction and evidence review`

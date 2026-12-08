@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import { useIsFocused } from 'expo-router';
-import { CalendarDays, Clock, Images } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, Clock, Images } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Dialog, Portal, SegmentedButtons, Snackbar } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppMotion } from '@/app-motion';
+import { PrivacyIntro } from '@/components/privacy-intro';
 import { selection, warning } from '@/haptics';
 import { Screen, ScreenBanner, tabBarBorderWidth, tabSlotHeight, useStyles } from '@/components/lifecache-ui';
 import { useSession } from '@/reconstruction/session';
@@ -33,7 +34,7 @@ const sourceRows = [
 
 export default function SettingsScreen() {
   const styles = useStyles();
-  const { beginTimelinePresentation } = useAppMotion();
+  const { beginTimelinePresentation, reduceMotion } = useAppMotion();
   const { colors, mode, paperTheme, setMode } = useAppTheme();
   const appearanceTheme = useMemo(() => ({
     ...paperTheme,
@@ -43,6 +44,7 @@ export default function SettingsScreen() {
   const { bottom } = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const [confirming, setConfirming] = useState(false);
+  const [showPrivacyIntro, setShowPrivacyIntro] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -101,6 +103,12 @@ export default function SettingsScreen() {
       <View style={styles.card}>
         <Text accessibilityRole="header" style={[styles.heading, settingsStyles.heading]}>Your privacy</Text>
         <Text style={styles.secondary}>Everything is processed on this phone. Nothing is uploaded, and no internet is needed.</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="View privacy intro"
+          onPress={() => setShowPrivacyIntro(true)}
+          style={({ pressed }) => [styles.cardTop, styles.buttonContent, pressed && styles.pressed]}>
+          <Text style={[styles.cardTitle, styles.fill]}>View privacy intro</Text>
+          <ChevronRight size={20} color={colors.secondary} accessible={false} />
+        </Pressable>
       </View>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={[styles.heading, settingsStyles.heading]}>Local data</Text>
@@ -109,6 +117,11 @@ export default function SettingsScreen() {
           Delete local data
         </Button>
       </View>
+      {showPrivacyIntro && (
+        <Modal visible animationType={reduceMotion ? 'none' : 'fade'} onRequestClose={() => setShowPrivacyIntro(false)}>
+          <PrivacyIntro onDismiss={() => setShowPrivacyIntro(false)} />
+        </Modal>
+      )}
       <Portal>
         <Dialog visible={confirming} onDismiss={() => setConfirming(false)}>
           <Dialog.Title>Delete local data?</Dialog.Title>
